@@ -259,14 +259,18 @@ void Asic::sequence(uint8_t value)
     sequenceAt_ = -1;
 }
 
-void Asic::setColour(int index, uint16_t grb)
+void Asic::setColour(int index, uint16_t grb, bool late)
 {
     grb &= 0x0FFF;
     palette_[static_cast<size_t>(index)] = grb;
     page_[static_cast<size_t>(kPalette + index * 2)] = static_cast<uint8_t>(grb);
     page_[static_cast<size_t>(kPalette + index * 2 + 1)] = static_cast<uint8_t>(grb >> 8);
-    if (gateArray_)
-        gateArray_->setPlusColour(index, grb);
+    if (gateArray_) {
+        if (late)
+            gateArray_->setPlusColourLate(index, grb);
+        else
+            gateArray_->setPlusColour(index, grb);
+    }
 }
 
 void Asic::setHardwareColour(int pen, int hardwareColour)
@@ -421,7 +425,7 @@ void Asic::write(uint16_t address, uint8_t value)
         const int index = (at - kPalette) >> 1;
         const uint16_t now = palette_[static_cast<size_t>(index)];
         setColour(index, (at & 1) ? static_cast<uint16_t>((now & 0x00FF) | (value & 0x0F) << 8)
-                                  : static_cast<uint16_t>((now & 0x0F00) | value));
+                                  : static_cast<uint16_t>((now & 0x0F00) | value), true);
         return;
     }
     switch (at) {

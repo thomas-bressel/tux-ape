@@ -155,7 +155,7 @@ private:
     std::function<uint8_t(uint16_t)> readRam_;
     std::function<void(int, uint8_t)> writeSound_;
 
-    void setColour(int index, uint16_t grb);
+    void setColour(int index, uint16_t grb, bool late = false);
     void showDcsr();
 
     // Last in the class: nothing here is used every microsecond.

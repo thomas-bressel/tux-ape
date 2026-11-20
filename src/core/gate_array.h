@@ -83,6 +83,12 @@ public:
     // false: its own, every 52 lines).
     void setInterruptWatch(std::function<void(bool)> watch) { interruptWatch_ = std::move(watch); }
     void setPlusColour(int index, uint16_t grb);
+    // The same, written by the program in the ASIC's page of memory: the
+    // monitor sees it a microsecond later, five pixels into the character
+    // after the one in which it was written. A real 6128 Plus shows it so
+    // (ZISlist's columns, whose inks change on each line at set places,
+    // photographed on 2026-11-20).
+    void setPlusColourLate(int index, uint16_t grb);
     uint32_t spriteColour(int number) const { return spriteRgb_[number & 15]; }
     // The 12-bit colour the ASIC keeps for one of the CPC's.
     static uint16_t plusColour(int hardwareColour);
@@ -135,6 +141,11 @@ private:
     // microsecond; the change only shows part-way through the character.
     uint32_t rgbBefore_[17] = {};
     bool inkChanged_ = false;
+    // The ASIC's palette writes of this microsecond, shown from the next.
+    static constexpr int kLateColours = 8;
+    uint8_t lateIndex_[kLateColours] = {};
+    uint16_t lateGrb_[kLateColours] = {};
+    int lateCount_ = 0;
 
     // The character fetched from video memory is displayed one microsecond
     // later.

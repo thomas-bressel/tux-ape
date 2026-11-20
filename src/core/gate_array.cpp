@@ -78,6 +78,7 @@ void GateArray::reset()
         rgb_[i] = colours_[0];
     }
     inkChanged_ = false;
+    lateCount_ = 0;
     fetched_[0] = fetched_[1] = 0;
     fetchedDisplay_[0] = fetchedDisplay_[1] = false;
     r52_ = 0;
@@ -177,6 +178,17 @@ void GateArray::setPlusColour(int index, uint16_t grb)
         inkChanged_ = true;
     }
     rgb_[index] = rgb;
+}
+
+void GateArray::setPlusColourLate(int index, uint16_t grb)
+{
+    if ((index & 31) > 16 || lateCount_ == kLateColours) {
+        setPlusColour(index, grb);
+        return;
+    }
+    lateIndex_[lateCount_] = static_cast<uint8_t>(index & 31);
+    lateGrb_[lateCount_] = grb;
+    ++lateCount_;
 }
 
 void GateArray::write(uint8_t value)
@@ -612,6 +624,10 @@ void GateArray::render(const Crtc& crtc, const uint8_t* videoRam, Monitor& monit
         }
     }
     inkChanged_ = false;
+    // What the ASIC was given during this microsecond reaches the next.
+    for (int i = 0; i < lateCount_; ++i)
+        setPlusColour(lateIndex_[i], lateGrb_[i]);
+    lateCount_ = 0;
 
     // Fetch the character the CRTC is pointing at; it is drawn next time.
     // The refresh address and the raster line together address 64K:
