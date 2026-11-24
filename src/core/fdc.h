@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -50,6 +51,66 @@ public:
     // Drive whose activity light is on, or -1.
     int activeDrive() const { return motor_ ? physicalDrive(unit_) : -1; }
 
+    // ---- For the debugger (the Disc Controller window) ----
+
+    // What the controller is doing, as a read of its main status register
+    // at `now` would find it. Reading it changes nothing.
+    struct View {
+        uint8_t status = 0x80;  // the main status register
+        enum class Phase : uint8_t { Command, Execution, Result } phase = Phase::Command;
+        // During the execution phase, what it waits for.
+        enum class Stage : uint8_t { None, Search, Transfer, ReadId, FormatIndex, FormatIds, Finish } stage = Stage::None;
+        bool reading = false;   // the CPU takes the bytes (else gives them)
+        uint8_t command[9] = {};
+        int commandLength = 0, commandCount = 0;  // bytes due, bytes given so far
+        uint8_t result[7] = {};
+        int resultLength = 0, resultCount = 0;    // bytes ready, bytes taken so far
+        int unit = 0, head = 0;
+        uint8_t c = 0, h = 0, r = 0, n = 0;       // the sector in hand
+        uint8_t st0 = 0, st1 = 0, st2 = 0;        // as the command in progress has them
+        bool specified = false;
+        uint8_t specify[2] = {};                  // SRT/HUT, HLT/ND as last given
+        bool haveSt3 = false;
+        uint8_t st3 = 0;                          // from the last Sense Drive
+        int transferred = 0, transferLength = 0;  // data bytes of the sector in hand
+        int64_t byteAge = -1;      // µs the byte waiting has waited; lost at 32
+        int64_t untilEvent = -1;   // µs until what the execution waits for
+        bool motor = false;
+        uint64_t motorOnFor = 0;   // µs since the motor started
+        int position = -1;         // byte of the track under the heads (0: the index hole)
+        bool fast = false, fourDrives = false;
+        struct Unit {
+            uint8_t presentCylinder = 0;  // the controller's idea of the track
+            bool seeking = false;
+            int64_t seekLeft = 0;         // µs
+            bool interruptPending = false;
+            uint8_t interruptStatus = 0;  // ST0 a Sense Interrupt would give
+        } units[kDrives];
+        struct DriveState {
+            bool disc = false, writeProtected = false;
+            int cylinder = 0;             // where the head physically is
+            int cylinders = 0, sides = 0;
+            int sectors = 0;              // on the track under head 0
+            int sectorUnder = -1;         // which of them the head is over, or -1
+        } drives[kDrives];
+    };
+    View view(uint64_t now) const;
+
+    // The last commands, oldest first: when each was given and answered,
+    // its bytes, its result and the data bytes it moved.
+    struct LoggedCommand {
+        uint64_t start = 0, end = 0;  // µs: the last command byte; the result ready
+        uint8_t command[9] = {};
+        uint8_t length = 0;
+        uint8_t result[7] = {};
+        uint8_t resultLength = 0;     // 0 for those with no result phase
+        uint32_t bytes = 0;
+        bool finished = false;
+    };
+    static constexpr int kLogSize = 64;
+    std::vector<LoggedCommand> log() const;
+    uint64_t commandsGiven() const { return logCount_; }
+
 private:
     enum class Phase : uint8_t { Command, Execute, Result };
     enum class Exec : uint8_t {
@@ -86,6 +147,16 @@ private:
     uint8_t c_ = 0, h_ = 0, r_ = 0, n_ = 0;
     uint8_t st0_ = 0, st1_ = 0, st2_ = 0;
     bool stopAfterSector_ = false;
+    // What the debugger sees besides.
+    bool specified_ = false;
+    uint8_t specify_[2] = {};
+    bool haveSt3_ = false;
+    uint8_t lastSt3_ = 0;
+    std::array<LoggedCommand, kLogSize> log_ = {};
+    uint64_t logCount_ = 0;
+    uint64_t now_ = 0;        // the time of what is being done
+    uint32_t execBytes_ = 0;  // data bytes of the command in progress
+    void endLog(int resultLength);
     int sectorIndex_ = 0;
     int sectorsLeft_ = 0;  // read track, format
 

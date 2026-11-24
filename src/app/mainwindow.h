@@ -33,6 +33,7 @@ class GraphicsDialog;
 class PluginManager;
 class RegistersDialog;
 class AsicDialog;
+class FdcDialog;
 class ScreenWidget;
 class TapeDialog;
 enum class IconId;
@@ -54,6 +55,7 @@ public:
     AssemblerDialog* assembler() const { return assembler_; }
     RegistersDialog* registers() const { return registers_; }
     AsicDialog* asicRegisters() const { return asicRegisters_; }
+    FdcDialog* discController() const { return discController_; }
     BreakpointsDialog* breakpoints() const { return breakpoints_; }
     TimersDialog* timers() const { return timers_; }
     GraphicsDialog* graphics() const { return graphics_; }
@@ -194,6 +196,7 @@ private:
     PrinterWindow* printer_ = nullptr;  // while a DMP2000 is on the printer's port
     RegistersDialog* registers_ = nullptr;
     AsicDialog* asicRegisters_ = nullptr;
+    FdcDialog* discController_ = nullptr;
     BreakpointsDialog* breakpoints_ = nullptr;
     TimersDialog* timers_ = nullptr;
     GraphicsDialog* graphics_ = nullptr;
@@ -268,6 +271,7 @@ private:
     void printToAssembler();
     void showRegisters();
     void showAsicRegisters();
+    void showDiscController();
     void showBreakpoints();
     void showDataAreas();
     void showTimers();

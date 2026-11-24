@@ -12,6 +12,8 @@ set(CMAKE_AUTORCC ON)
 add_library(tuxape_app STATIC
     asicdialog.cpp
     asicdialog.h
+    fdcdialog.cpp
+    fdcdialog.h
     assemblerdialog.cpp
     assemblerdialog.h
     audiooutput.cpp

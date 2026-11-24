@@ -1720,6 +1720,413 @@
     </message>
 </context>
 <context>
+    <name>FdcDialog</name>
+    <message>
+        <source>Read Track (Read Diagnostic)</source>
+        <translation>Lecture de piste (Read Diagnostic)</translation>
+    </message>
+    <message>
+        <source>Specify</source>
+        <translation>Specify</translation>
+    </message>
+    <message>
+        <source>Sense Drive</source>
+        <translation>Sense Drive</translation>
+    </message>
+    <message>
+        <source>Write Data</source>
+        <translation>Écriture (Write Data)</translation>
+    </message>
+    <message>
+        <source>Read Data</source>
+        <translation>Lecture (Read Data)</translation>
+    </message>
+    <message>
+        <source>Recalibrate</source>
+        <translation>Recalibrage</translation>
+    </message>
+    <message>
+        <source>Sense Interrupt</source>
+        <translation>Sense Interrupt</translation>
+    </message>
+    <message>
+        <source>Write Deleted Data</source>
+        <translation>Écriture effacée (Write Deleted)</translation>
+    </message>
+    <message>
+        <source>Read ID</source>
+        <translation>Read ID</translation>
+    </message>
+    <message>
+        <source>Read Deleted Data</source>
+        <translation>Lecture effacée (Read Deleted)</translation>
+    </message>
+    <message>
+        <source>Format Track</source>
+        <translation>Formatage de piste</translation>
+    </message>
+    <message>
+        <source>Seek</source>
+        <translation>Recherche de piste (Seek)</translation>
+    </message>
+    <message>
+        <source>Scan Equal</source>
+        <translation>Scan Equal</translation>
+    </message>
+    <message>
+        <source>Scan Low or Equal</source>
+        <translation>Scan Low or Equal</translation>
+    </message>
+    <message>
+        <source>Scan High or Equal</source>
+        <translation>Scan High or Equal</translation>
+    </message>
+    <message>
+        <source>Invalid (or Version)</source>
+        <translation>Invalide (ou Version)</translation>
+    </message>
+    <message>
+        <source>(drive %1, head %2)</source>
+        <translation>(lecteur %1, tête %2)</translation>
+    </message>
+    <message>
+        <source>TuxAPE - Disc Controller</source>
+        <translation>TuxAPE - Contrôleur de disquette</translation>
+    </message>
+    <message>
+        <source>Main Status Register (&amp;&amp;FB7E)</source>
+        <translation>Registre d&apos;état principal (&amp;&amp;FB7E)</translation>
+    </message>
+    <message>
+        <source>Request for master: the data register is ready</source>
+        <translation>Request for master : le registre de données est prêt</translation>
+    </message>
+    <message>
+        <source>Data input/output: set, the CPU reads; clear, it writes</source>
+        <translation>Sens des données : à 1, le CPU lit ; à 0, il écrit</translation>
+    </message>
+    <message>
+        <source>Execution mode: data bytes are exchanged</source>
+        <translation>Mode exécution : des octets de données s&apos;échangent</translation>
+    </message>
+    <message>
+        <source>Controller busy with a command</source>
+        <translation>Contrôleur occupé par une commande</translation>
+    </message>
+    <message>
+        <source>Drive 3 seeking, or its seek not yet sensed</source>
+        <translation>Lecteur 3 en recherche de piste, ou recherche pas encore acquittée</translation>
+    </message>
+    <message>
+        <source>Drive 2 seeking, or its seek not yet sensed</source>
+        <translation>Lecteur 2 en recherche de piste, ou recherche pas encore acquittée</translation>
+    </message>
+    <message>
+        <source>Drive 1 seeking, or its seek not yet sensed</source>
+        <translation>Lecteur 1 en recherche de piste, ou recherche pas encore acquittée</translation>
+    </message>
+    <message>
+        <source>Drive 0 seeking, or its seek not yet sensed</source>
+        <translation>Lecteur 0 en recherche de piste, ou recherche pas encore acquittée</translation>
+    </message>
+    <message>
+        <source>Command</source>
+        <translation>Commande</translation>
+    </message>
+    <message>
+        <source>Command:</source>
+        <translation>Commande :</translation>
+    </message>
+    <message>
+        <source>Result:</source>
+        <translation>Résultat :</translation>
+    </message>
+    <message>
+        <source>NT normal, AT abnormal, IC invalid command, RC ready changed; SE seek end, EC equipment check, NR not ready</source>
+        <translation>NT normale, AT anormale, IC commande invalide, RC Ready a changé ; SE fin de recherche, EC défaut du lecteur, NR pas prêt</translation>
+    </message>
+    <message>
+        <source>EN end of cylinder, DE data error (CRC), OR overrun, ND no data, NW not writable, MA missing address mark</source>
+        <translation>EN fin de piste, DE erreur de données (CRC), OR octet perdu (overrun), ND secteur introuvable, NW protégé en écriture, MA marque d&apos;adresse absente</translation>
+    </message>
+    <message>
+        <source>CM control mark (deleted data), DD data error in the data field, WC wrong cylinder, SH scan equal hit, SN scan not satisfied, BC bad cylinder, MD missing data address mark</source>
+        <translation>CM marque de contrôle (données effacées), DD erreur dans le champ de données, WC mauvaise piste, SH scan égal trouvé, SN scan non satisfait, BC piste défectueuse (FF), MD marque de données absente</translation>
+    </message>
+    <message>
+        <source>From the last Sense Drive: FT fault, WP write protected, RDY ready, T0 track 0, TS two sides</source>
+        <translation>Du dernier Sense Drive : FT défaut, WP protégé en écriture, RDY prêt, T0 piste 0, TS double face</translation>
+    </message>
+    <message>
+        <source>Timing</source>
+        <translation>Temps</translation>
+    </message>
+    <message>
+        <source>Specify:</source>
+        <translation>Specify :</translation>
+    </message>
+    <message>
+        <source>Motor:</source>
+        <translation>Moteur :</translation>
+    </message>
+    <message>
+        <source>Under the heads:</source>
+        <translation>Sous les têtes :</translation>
+    </message>
+    <message>
+        <source>Data byte:</source>
+        <translation>Octet de données :</translation>
+    </message>
+    <message>
+        <source>Waiting for:</source>
+        <translation>Attente :</translation>
+    </message>
+    <message>
+        <source>Disc</source>
+        <translation>Disquette</translation>
+    </message>
+    <message>
+        <source>Head on</source>
+        <translation>Tête sur</translation>
+    </message>
+    <message>
+        <source>FDC track (PCN)</source>
+        <translation>Piste du FDC (PCN)</translation>
+    </message>
+    <message>
+        <source>Interrupt</source>
+        <translation>Interruption</translation>
+    </message>
+    <message>
+        <source>Sector under</source>
+        <translation>Secteur dessous</translation>
+    </message>
+    <message>
+        <source>Disc size</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Last Commands (newest first)</source>
+        <translation>Dernières commandes (la plus récente en haut)</translation>
+    </message>
+    <message>
+        <source>Given</source>
+        <translation>Donnée</translation>
+    </message>
+    <message>
+        <source>Took</source>
+        <translation>Durée</translation>
+    </message>
+    <message>
+        <source>Bytes</source>
+        <translation>Octets</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Résultat</translation>
+    </message>
+    <message>
+        <source>Data</source>
+        <translation>Données</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Copier</translation>
+    </message>
+    <message>
+        <source>Copy the commands as text, to paste in a bug report</source>
+        <translation>Copier les commandes en texte, pour un rapport de bogue</translation>
+    </message>
+    <message>
+        <source>This machine has no disc controller (a 464 without its DDI-1, or a 464 Plus): what follows is not seen by its programs.</source>
+        <translation>Cette machine n&apos;a pas de contrôleur de disquette (un 464 sans son DDI-1, ou un 464 Plus) : ses programmes ne voient rien de ce qui suit.</translation>
+    </message>
+    <message>
+        <source>6128 Plus: a Zilog Z0765A with a SED9420C data separator, /DACK tied to +5 V. It works as the CPC&apos;s does; its AMSDOS sends SPECIFY 03 AF 03, the head unloaded after about 474 ms.</source>
+        <translation>6128 Plus : un Zilog Z0765A avec un séparateur de données SED9420C, /DACK relié au +5 V. Il fonctionne comme celui du CPC ; son AMSDOS envoie SPECIFY 03 AF 03, la tête déchargée après 474 ms environ.</translation>
+    </message>
+    <message>
+        <source>CPC: a NEC uPD765AC or AC-2 with an FDC9216 data separator, or a UMC UM8272A with a SED9420C, /DACK to +5 V through a resistor. Its AMSDOS sends SPECIFY 03 A1 03, the head unloaded after about 28 ms. Only US0 is wired: drives 2 and 3 are A and B.</source>
+        <translation>CPC : un NEC uPD765AC ou AC-2 avec un séparateur de données FDC9216, ou un UMC UM8272A avec un SED9420C, /DACK relié au +5 V par une résistance. Son AMSDOS envoie SPECIFY 03 A1 03, la tête déchargée après 28 ms environ. Seul US0 est câblé : les lecteurs 2 et 3 sont A et B.</translation>
+    </message>
+    <message>
+        <source>Waiting for a command.</source>
+        <translation>En attente d&apos;une commande.</translation>
+    </message>
+    <message>
+        <source>Taking the parameters of %1: %2 of %3 given.</source>
+        <translation>Réception des paramètres de %1 : %2 sur %3 donnés.</translation>
+    </message>
+    <message>
+        <source>Execution: waiting for sector %1 to come round.</source>
+        <translation>Exécution : attente du passage du secteur %1.</translation>
+    </message>
+    <message>
+        <source>Execution: the CPU reads the data (%1 of %2 bytes).</source>
+        <translation>Exécution : le CPU lit les données (%1 sur %2 octets).</translation>
+    </message>
+    <message>
+        <source>Execution: the CPU writes the data (%1 of %2 bytes).</source>
+        <translation>Exécution : le CPU écrit les données (%1 sur %2 octets).</translation>
+    </message>
+    <message>
+        <source>Execution: waiting for the next ID field.</source>
+        <translation>Exécution : attente du prochain champ d&apos;identification.</translation>
+    </message>
+    <message>
+        <source>Execution: waiting for the index hole to format.</source>
+        <translation>Exécution : attente du trou d&apos;index pour formater.</translation>
+    </message>
+    <message>
+        <source>Execution: taking the sectors&apos; IDs to format.</source>
+        <translation>Exécution : réception des identifiants des secteurs à formater.</translation>
+    </message>
+    <message>
+        <source>Execution ended: the result comes next.</source>
+        <translation>Exécution terminée : le résultat arrive.</translation>
+    </message>
+    <message>
+        <source>Execution.</source>
+        <translation>Exécution.</translation>
+    </message>
+    <message>
+        <source>Result of %1: %2 of %3 bytes taken.</source>
+        <translation>Résultat de %1 : %2 sur %3 octets lus.</translation>
+    </message>
+    <message>
+        <source>Sick mode: a read or write runs while a seek is not yet sensed. The steps pause, and the drive may lose its track. Sense Interrupt until no seek is left to sense.</source>
+        <translation>« Sick mode » : une lecture ou une écriture est lancée alors qu&apos;une recherche de piste n&apos;est pas acquittée. Les pas s&apos;arrêtent, et le lecteur peut perdre sa piste. Faites des Sense Interrupt jusqu&apos;à ce qu&apos;il n&apos;y ait plus de recherche à acquitter.</translation>
+    </message>
+    <message>
+        <source>The byte waiting is about to be lost: %1 µs of 32.</source>
+        <translation>L&apos;octet en attente va être perdu : %1 µs sur 32.</translation>
+    </message>
+    <message>
+        <source>SPECIFY not given since the reset: the step rate and head times are the controller&apos;s own.</source>
+        <translation>SPECIFY non donné depuis la remise à zéro : la vitesse des pas et les temps de tête sont ceux du contrôleur.</translation>
+    </message>
+    <message>
+        <source>%1 (the last)</source>
+        <translation>%1 (la dernière)</translation>
+    </message>
+    <message>
+        <source>(none: it has no result phase)</source>
+        <translation>(aucun : pas de phase de résultat)</translation>
+    </message>
+    <message>
+        <source>([taken])</source>
+        <translation>([lus])</translation>
+    </message>
+    <message>
+        <source>(not yet)</source>
+        <translation>(pas encore)</translation>
+    </message>
+    <message>
+        <source>(no Sense Drive yet)</source>
+        <translation>(pas encore de Sense Drive)</translation>
+    </message>
+    <message>
+        <source>%1 %2: steps every %3 ms, head unloaded after %4 ms, loaded in %5 ms, %6</source>
+        <translation>%1 %2 : un pas toutes les %3 ms, tête déchargée après %4 ms, chargée en %5 ms, %6</translation>
+    </message>
+    <message>
+        <source>no DMA</source>
+        <translation>sans DMA</translation>
+    </message>
+    <message>
+        <source>DMA (which the CPC does not wire)</source>
+        <translation>DMA (que le CPC ne câble pas)</translation>
+    </message>
+    <message>
+        <source>(AMSDOS on a CPC)</source>
+        <translation>(AMSDOS d&apos;un CPC)</translation>
+    </message>
+    <message>
+        <source>(AMSDOS on a Plus)</source>
+        <translation>(AMSDOS d&apos;un Plus)</translation>
+    </message>
+    <message>
+        <source>(not given since the reset)</source>
+        <translation>(non donné depuis la remise à zéro)</translation>
+    </message>
+    <message>
+        <source>on for %1</source>
+        <translation>en marche depuis %1</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>arrêté</translation>
+    </message>
+    <message>
+        <source>byte %1 of 6250, the index hole in %2</source>
+        <translation>octet %1 sur 6250, trou d&apos;index dans %2</translation>
+    </message>
+    <message>
+        <source>(the disc is not turning)</source>
+        <translation>(le disque ne tourne pas)</translation>
+    </message>
+    <message>
+        <source>%1 of %2 (fast mode: no time limit)</source>
+        <translation>%1 sur %2 (mode rapide : pas de limite de temps)</translation>
+    </message>
+    <message>
+        <source>%1 of %2, waiting for %3 µs: lost in %4 µs</source>
+        <translation>%1 sur %2, en attente depuis %3 µs : perdu dans %4 µs</translation>
+    </message>
+    <message>
+        <source>%1 of %2, the next one coming</source>
+        <translation>%1 sur %2, le suivant arrive</translation>
+    </message>
+    <message>
+        <source>(no data being moved)</source>
+        <translation>(aucune donnée en cours d&apos;échange)</translation>
+    </message>
+    <message>
+        <source>(nothing)</source>
+        <translation>(rien)</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>aucune</translation>
+    </message>
+    <message>
+        <source>in, protected</source>
+        <translation>insérée, protégée</translation>
+    </message>
+    <message>
+        <source>in</source>
+        <translation>insérée</translation>
+    </message>
+    <message>
+        <source>track %1</source>
+        <translation>piste %1</translation>
+    </message>
+    <message>
+        <source>%1 left</source>
+        <translation>encore %1</translation>
+    </message>
+    <message>
+        <source>pending (ST0 %1)</source>
+        <translation>en attente (ST0 %1)</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 sur %2</translation>
+    </message>
+    <message>
+        <source>%1 tracks, %2 side(s)</source>
+        <translation>%1 pistes, %2 face(s)</translation>
+    </message>
+    <message>
+        <source>running</source>
+        <translation>en cours</translation>
+    </message>
+    <message>
+        <source>Given (ms ago)	Took (µs)	Command	Bytes	Result	Data bytes</source>
+        <translation>Donnée (il y a, en ms)	Durée (µs)	Commande	Octets	Résultat	Octets de données</translation>
+    </message>
+</context>
+<context>
     <name>FormatDialog</name>
     <message>
         <source>Format Disc Image</source>
@@ -2385,6 +2792,10 @@
     <message>
         <source>&amp;ASIC Registers</source>
         <translation>Registres de l&apos;&amp;ASIC</translation>
+    </message>
+    <message>
+        <source>Disc &amp;Controller (FDC)</source>
+        <translation>&amp;Contrôleur de disquette (FDC)</translation>
     </message>
     <message>
         <source>&amp;Breakpoints</source>

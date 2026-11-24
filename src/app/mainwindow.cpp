@@ -39,6 +39,7 @@
 #include "printerwindow.h"
 #include "registersdialog.h"
 #include "asicdialog.h"
+#include "fdcdialog.h"
 #include "discdialogs.h"
 #include "disceditordialog.h"
 #include "discmanager.h"
@@ -839,6 +840,7 @@ void MainWindow::createMenus()
     }
     registersAction_ = addItem(debug, tr("&CRTC Registers"), {}, [this] { showRegisters(); });
     addItem(debug, tr("&ASIC Registers"), {}, [this] { showAsicRegisters(); });
+    addItem(debug, tr("Disc &Controller (FDC)"), {}, [this] { showDiscController(); });
     addItem(debug, tr("&Breakpoints"), {}, [this] { showBreakpoints(); });
     addItem(debug, tr("&Data Areas"), {}, [this] { showDataAreas(); });
     addItem(debug, tr("&Timers"), {}, [this] { showTimers(); });
@@ -1049,6 +1051,16 @@ void MainWindow::showAsicRegisters()
     }
     asicRegisters_->show();
     asicRegisters_->raise();
+}
+
+void MainWindow::showDiscController()
+{
+    if (!discController_) {
+        discController_ = new FdcDialog(emulator_, this);
+        placeWindow(discController_, "DiscController");
+    }
+    discController_->show();
+    discController_->raise();
 }
 
 void MainWindow::showGraphics()

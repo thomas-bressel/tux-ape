@@ -73,6 +73,8 @@ int commandLength(uint8_t first)
 
 void Fdc::reset()
 {
+    specified_ = haveSt3_ = false;
+    logCount_ = 0;
     motor_ = false;
     stepRate_ = 0;
     phase_ = Phase::Command;
@@ -203,6 +205,7 @@ void Fdc::writeData(uint8_t value, uint64_t now)
         if (exec_ == Exec::Transfer && (op_ == Op::Write || op_ == Op::Scan)) {
             giveByte(value, now);
         } else if (exec_ == Exec::FormatIds) {
+            ++execBytes_;
             buffer_.push_back(value);
             if (buffer_.size() == static_cast<size_t>(sectorsLeft_) * 4)
                 finishFormat(now);
@@ -215,6 +218,7 @@ void Fdc::writeData(uint8_t value, uint64_t now)
 
 void Fdc::update(uint64_t now)
 {
+    now_ = now;
     for (int u = 0; u < kDrives; ++u) {
         if (seeking_[u] && now >= seekDone_[u]) {
             seeking_[u] = false;
@@ -242,6 +246,7 @@ void Fdc::update(uint64_t now)
         case Exec::ReadId: {
             if (now < eventTime_)
                 return;
+            now_ = eventTime_;
             const DiscSector* sector = currentSector();
             if (!sector) {
                 notReady(now);
@@ -264,6 +269,7 @@ void Fdc::update(uint64_t now)
         case Exec::Finish:
             if (now < eventTime_)
                 return;
+            now_ = eventTime_;
             enterResult();
             return;
         default:
@@ -275,6 +281,13 @@ void Fdc::update(uint64_t now)
 void Fdc::startCommand(uint64_t now)
 {
     const uint8_t code = command_[0] & 0x1F;
+    now_ = now;
+    execBytes_ = 0;
+    LoggedCommand& logged = log_[logCount_++ % kLogSize];
+    logged = {};
+    logged.start = now;
+    logged.length = static_cast<uint8_t>(commandLength_);
+    std::copy_n(command_, commandLength_, logged.command);
     st0_ = st1_ = st2_ = 0;
     stopAfterSector_ = false;
     op_ = Op::None;
@@ -286,6 +299,9 @@ void Fdc::startCommand(uint64_t now)
     switch (code) {
     case CmdSpecify:
         stepRate_ = command_[1] >> 4;
+        specify_[0] = command_[1];
+        specify_[1] = command_[2];
+        specified_ = true;
         idle();
         break;
 
@@ -299,6 +315,8 @@ void Fdc::startCommand(uint64_t now)
         if (!drive.disc || drive.disc->writeProtected)
             st3 |= 0x40;
         result_[0] = st3;
+        lastSt3_ = st3;
+        haveSt3_ = true;
         setResult(1);
         break;
     }
@@ -543,6 +561,7 @@ void Fdc::startTransfer(uint64_t now)
 
 uint8_t Fdc::takeByte(uint64_t now)
 {
+    ++execBytes_;
     const uint8_t value = buffer_[bufferPos_++];
     byteReady_ = false;
     byteTime_ = fast_ ? now : byteTime_ + kByteTime;
@@ -555,6 +574,7 @@ uint8_t Fdc::takeByte(uint64_t now)
 
 void Fdc::giveByte(uint8_t value, uint64_t now)
 {
+    ++execBytes_;
     buffer_[bufferPos_++] = value;
     byteReady_ = false;
     byteTime_ = fast_ ? now : byteTime_ + kByteTime;
@@ -742,6 +762,7 @@ void Fdc::finishFormat(uint64_t now)
 void Fdc::finish(uint64_t now, uint64_t delay)
 {
     byteReady_ = false;
+    now_ = now;
     if (delay == 0) {
         enterResult();
         return;
@@ -770,6 +791,7 @@ void Fdc::enterResult()
 
 void Fdc::setResult(int length)
 {
+    endLog(length);
     phase_ = Phase::Result;
     exec_ = Exec::None;
     byteReady_ = false;
@@ -780,10 +802,144 @@ void Fdc::setResult(int length)
 
 void Fdc::idle()
 {
+    endLog(0);
     phase_ = Phase::Command;
     exec_ = Exec::None;
     byteReady_ = false;
     commandCount_ = 0;
+}
+
+// The command in progress, answered: its result in the log.
+void Fdc::endLog(int resultLength)
+{
+    if (logCount_ == 0)
+        return;
+    LoggedCommand& logged = log_[(logCount_ - 1) % kLogSize];
+    if (logged.finished)
+        return;
+    logged.finished = true;
+    logged.end = now_;
+    logged.bytes = execBytes_;
+    logged.resultLength = static_cast<uint8_t>(resultLength);
+    std::copy_n(result_, resultLength, logged.result);
+}
+
+std::vector<Fdc::LoggedCommand> Fdc::log() const
+{
+    std::vector<LoggedCommand> out;
+    const uint64_t count = std::min<uint64_t>(logCount_, kLogSize);
+    for (uint64_t i = logCount_ - count; i < logCount_; ++i)
+        out.push_back(log_[i % kLogSize]);
+    return out;
+}
+
+Fdc::View Fdc::view(uint64_t now) const
+{
+    View v;
+    // The main status register, as readStatus() would make it, the seeks
+    // and the byte's arrival worked out for `now` without changing them.
+    uint8_t status = 0;
+    for (int u = 0; u < kDrives; ++u) {
+        View::Unit& unit = v.units[u];
+        const bool seeking = seeking_[u] && now < seekDone_[u];
+        unit.presentCylinder = presentCylinder_[u];
+        unit.seeking = seeking;
+        unit.seekLeft = seeking ? static_cast<int64_t>(seekDone_[u] - now) : 0;
+        unit.interruptPending = interruptPending_[u] || (seeking_[u] && !seeking);
+        unit.interruptStatus = interruptStatus_[u];
+        if (seeking_[u])
+            status |= static_cast<uint8_t>(1 << u);
+    }
+    const bool byteReady = byteReady_ || (exec_ == Exec::Transfer && now >= byteTime_);
+    switch (phase_) {
+    case Phase::Command:
+        v.phase = View::Phase::Command;
+        status |= 0x80;
+        if (commandCount_ > 0)
+            status |= 0x10;
+        break;
+    case Phase::Execute:
+        v.phase = View::Phase::Execution;
+        status |= 0x10;
+        if (exec_ != Exec::ReadId)
+            status |= 0x20;
+        if (op_ == Op::Read || op_ == Op::ReadTrack)
+            status |= 0x40;
+        if (byteReady)
+            status |= 0x80;
+        break;
+    case Phase::Result:
+        v.phase = View::Phase::Result;
+        status |= 0xD0;
+        break;
+    }
+    v.status = status;
+    switch (exec_) {
+    case Exec::Search: v.stage = View::Stage::Search; break;
+    case Exec::Transfer: v.stage = View::Stage::Transfer; break;
+    case Exec::ReadId: v.stage = View::Stage::ReadId; break;
+    case Exec::FormatWait: v.stage = View::Stage::FormatIndex; break;
+    case Exec::FormatIds: v.stage = View::Stage::FormatIds; break;
+    case Exec::Finish: v.stage = View::Stage::Finish; break;
+    default: v.stage = View::Stage::None; break;
+    }
+    v.reading = op_ == Op::Read || op_ == Op::ReadTrack;
+    std::copy_n(command_, 9, v.command);
+    v.commandLength = commandLength_;
+    v.commandCount = phase_ == Phase::Command ? commandCount_ : commandLength_;
+    std::copy_n(result_, 7, v.result);
+    v.resultLength = phase_ == Phase::Result ? resultLength_ : 0;
+    v.resultCount = phase_ == Phase::Result ? resultCount_ : 0;
+    v.unit = unit_;
+    v.head = head_;
+    v.c = c_;
+    v.h = h_;
+    v.r = r_;
+    v.n = n_;
+    v.st0 = st0_;
+    v.st1 = st1_;
+    v.st2 = st2_;
+    v.specified = specified_;
+    v.specify[0] = specify_[0];
+    v.specify[1] = specify_[1];
+    v.haveSt3 = haveSt3_;
+    v.st3 = lastSt3_;
+    if (exec_ == Exec::Transfer) {
+        v.transferred = static_cast<int>(bufferPos_);
+        v.transferLength = static_cast<int>(buffer_.size());
+        if (byteReady && !fast_)
+            v.byteAge = static_cast<int64_t>(now - byteTime_);
+    }
+    if (exec_ == Exec::Search || exec_ == Exec::ReadId || exec_ == Exec::FormatWait || exec_ == Exec::Finish)
+        v.untilEvent = eventTime_ > now ? static_cast<int64_t>(eventTime_ - now) : 0;
+    v.motor = motor_;
+    v.motorOnFor = motor_ ? now - motorOnTime_ : 0;
+    if (motor_)
+        v.position = static_cast<int>((now - motorOnTime_) % kRevolution / kByteTime);
+    v.fast = fast_;
+    v.fourDrives = fourDrives_;
+    for (int d = 0; d < kDrives; ++d) {
+        const Drive& drive = drives_[d];
+        View::DriveState& out = v.drives[d];
+        out.cylinder = drive.cylinder;
+        if (!drive.disc)
+            continue;
+        out.disc = true;
+        out.writeProtected = drive.disc->writeProtected;
+        out.cylinders = drive.disc->cylinders();
+        out.sides = drive.disc->sides();
+        if (const DiscTrack* track = drive.disc->track(drive.cylinder, 0)) {
+            out.sectors = static_cast<int>(track->sectors.size());
+            // The sector whose ID field or data the heads are over.
+            for (size_t i = 0; v.position >= 0 && i < track->sectors.size() && i < track->idPosition.size(); ++i) {
+                const int from = track->idPosition[i] - 10;
+                const int to = track->dataPosition[i] + track->sectors[i].copySize();
+                if (v.position >= from && v.position < to)
+                    out.sectorUnder = static_cast<int>(i);
+            }
+        }
+    }
+    return v;
 }
 
 }  // namespace tuxape
