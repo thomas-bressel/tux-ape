@@ -139,7 +139,7 @@ qt_add_resources(tuxape_app tuxape_translations
 qt_add_resources(tuxape_app tuxape_sounds
     PREFIX /sounds
     BASE resources
-    FILES resources/keyboard.raw)
+    FILES resources/keyboard.raw resources/drive.raw)
 
 # A window program on Windows (no console), an application on a Mac.
 add_executable(tuxape WIN32 MACOSX_BUNDLE main.cpp)

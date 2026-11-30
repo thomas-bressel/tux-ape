@@ -4110,6 +4110,10 @@ Choisissez d&apos;autres images de ROM dans Réglages &gt; Mémoire.</translatio
         <translation>Bruits du lecteur de disquette</translation>
     </message>
     <message>
+        <source>A real CPC 6128&apos;s 3&quot; drive, recorded: its motor starting, turning and stopping, the head&apos;s steps and seeks</source>
+        <translation>Le lecteur 3&quot; d&apos;un vrai CPC 6128, enregistré : son moteur qui démarre, tourne et s&apos;arrête, les pas et les déplacements de la tête</translation>
+    </message>
+    <message>
         <source>Tape Loading Sounds</source>
         <translation>Bruits du chargement des cassettes</translation>
     </message>

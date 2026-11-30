@@ -134,13 +134,14 @@ int main(int argc, char* argv[])
         CHECK(right);
     }
 
-    // "Disc Drive Sounds": a whirr while a motor runs, a click for each
-    // cylinder a head crosses, made from noise; nothing otherwise.
+    // "Disc Drive Sounds", from a real 6128's drive: the motor's start, its
+    // whirr looped while it runs, its stop; a click for a step, the steps
+    // of a seek one after the other; nothing otherwise.
     {
-        const auto loudest = [](const std::vector<int16_t>& sound) {
+        const auto loudest = [](const std::vector<int16_t>& sound, size_t from = 0, size_t to = SIZE_MAX) {
             int most = 0;
-            for (int16_t sample : sound)
-                most = std::max(most, std::abs(static_cast<int>(sample)));
+            for (size_t i = from; i < std::min(to, sound.size()); ++i)
+                most = std::max(most, std::abs(static_cast<int>(sound[i])));
             return most;
         };
         const std::vector<int16_t> quiet(4410 * 2, 0);  // a tenth of a second, in stereo
@@ -148,44 +149,48 @@ int main(int argc, char* argv[])
         std::vector<int16_t> sound = quiet;
         drive.mix(sound, 44100, false, 0);
         CHECK(sound == quiet);
-        // The motor: it runs up, then whirrs evenly, well under the
-        // machine's own sound; the same in both ears.
+        // The motor starts: its knock at once, then the whirr, even, well
+        // under the machine's own sound; the same in both ears.
+        sound = quiet;
+        drive.mix(sound, 44100, true, 0);
+        CHECK(loudest(sound, 0, 2 * 2205) > 300);
         int whirr = 0;
-        for (int n = 0; n < 6; ++n) {
+        for (int n = 0; n < 10; ++n) {
             sound = quiet;
             drive.mix(sound, 44100, true, 0);
             whirr = loudest(sound);
         }
-        CHECK(whirr > 60 && whirr < 1500);
+        CHECK(whirr > 200 && whirr < 1500);
         bool same = true;
         for (size_t i = 0; i < sound.size(); i += 2)
             same = same && sound[i] == sound[i + 1];
         CHECK(same);
-        // The head: three cylinders, three knocks, far louder, and over
-        // within a few hundredths of a second.
+        // A step: one click, far louder, over within a tenth of a second.
         sound = quiet;
-        drive.mix(sound, 44100, true, 3);
-        CHECK(loudest(sound) > 1800);
-        int knocks = 0;
-        bool loud = false;
-        for (size_t i = 0; i < sound.size(); i += 2) {
-            const bool now = std::abs(static_cast<int>(sound[i])) > 1700;
-            knocks += now && !loud && (i < 400 || std::abs(static_cast<int>(sound[i - 300])) < 1700);
-            loud = now;
-        }
-        CHECK(knocks >= 3 && knocks <= 9);
+        drive.mix(sound, 44100, true, 1);
+        CHECK(loudest(sound) > 2500);
         sound = quiet;
         drive.mix(sound, 44100, true, 0);
         CHECK(loudest(sound) < 1500);
-        // The motor stopped: the whirr dies away.
-        for (int n = 0; n < 6; ++n) {
+        // A seek of twenty cylinders inwards, at AMSDOS's 12 ms a step: a
+        // quarter of a second of steps, then the whirr alone again. And one
+        // outwards, back to track 0.
+        for (const bool inwards : {true, false}) {
+            std::vector<int16_t> seek(44100 * 2 / 2, 0);  // half a second
+            drive.mix(seek, 44100, true, inwards ? 20 : 0, inwards ? 0 : 20, 12000);
+            CHECK(loudest(seek, 0, 2 * 4410) > 1500);              // stepping at once
+            CHECK(loudest(seek, 2 * 8820, 2 * 10584) > 1200);      // still at 0.2-0.24 s
+            CHECK(loudest(seek, 2 * 13230, 2 * 22050) < 1500);     // done by 0.3 s
+        }
+        // The motor stopped: the whirr dies away, then nothing.
+        for (int n = 0; n < 8; ++n) {
             sound = quiet;
             drive.mix(sound, 44100, false, 0);
         }
         CHECK(sound == quiet);
-        // Added to what is there, never wrapping round.
-        std::vector<int16_t> full(4410 * 2, 32767);
-        drive.mix(full, 44100, true, 5);
+        // At another rate the same; added to what is there, never wrapping round.
+        std::vector<int16_t> full(4800 * 2, 32767);
+        drive.mix(full, 48000, true, 5);
         CHECK(*std::min_element(full.begin(), full.end()) > 20000);
         drive.reset();
         sound = quiet;

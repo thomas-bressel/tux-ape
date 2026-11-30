@@ -768,6 +768,8 @@ QWidget* SetupDialog::createSoundPage()
     auto* otherBox = new QGroupBox(tr("Other Sounds"));
     discSounds_ = new QCheckBox(tr("Disc Drive Sounds"));
     discSounds_->setObjectName("ckDiscSound");
+    discSounds_->setToolTip(tr("A real CPC 6128's 3\" drive, recorded: its motor starting, turning and stopping, "
+                               "the head's steps and seeks"));
     auto* discSounds = discSounds_;
     tapeSounds_ = new QCheckBox(tr("Tape Loading Sounds"));
     tapeSounds_->setObjectName("ckTapeSound");

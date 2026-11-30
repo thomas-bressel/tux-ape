@@ -48,6 +48,8 @@ public:
     Drive& drive(int n) { return drives_[n & 3]; }
     const Drive& drive(int n) const { return drives_[n & 3]; }
     bool motor() const { return motor_; }
+    // The time between two steps of a head, as SPECIFY set it.
+    int stepMicroseconds() const { return static_cast<int>(stepTime()); }
     // Drive whose activity light is on, or -1.
     int activeDrive() const { return motor_ ? physicalDrive(unit_) : -1; }
 

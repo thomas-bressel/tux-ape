@@ -385,13 +385,17 @@ void Emulator::playSound()
     noises_.assign(samples.size(), 0);
     bool noisy = false;
     if (discSounds_) {
-        int steps = 0;
+        int stepsIn = 0, stepsOut = 0;
         for (int drive = 0; drive < 4; ++drive) {
             const int at = cpc_.fdc().drive(drive).cylinder;
-            steps += std::abs(at - headAt_[drive]);
+            if (at > headAt_[drive])
+                stepsIn += at - headAt_[drive];
+            else
+                stepsOut += headAt_[drive] - at;
             headAt_[drive] = at;
         }
-        driveSound_.mix(noises_, audio_->sampleRate(), cpc_.fdc().motor(), steps);
+        driveSound_.mix(noises_, audio_->sampleRate(), cpc_.fdc().motor(), stepsIn, stepsOut,
+                        cpc_.fdc().stepMicroseconds());
         noisy = true;
     }
     if (dmp2000_ && printerSounds_) {
