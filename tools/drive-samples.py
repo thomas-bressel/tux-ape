@@ -10,7 +10,9 @@ and files read, with the head's seeks and steps between. The times below
 are seconds into it, found on its envelope and spectrogram:
 
 - the motor running: an even whirr, its lines at 684, 1260, 1373, 1410,
-  1486 Hz and up, turning five times a second;
+  1486 Hz and up, turning five times a second; looped, its seam and its
+  meetings with the start and the stop crossfaded at equal power, for a
+  linear crossfade of two noises dips by 3 dB and is heard as a breath;
 - the motor starting (8.645 s, again at 30.735 s): some 40 ms twice as
   loud as it runs, a knock, then the whirr at once;
 - the motor stopping (7.65 s): no knock, the whirr dies away in 60-80 ms;
@@ -37,8 +39,9 @@ import wave
 import numpy as np
 
 RATE = 44100
-LOOP = (4.45, 5.65)          # six turns of the disc, nothing else heard
-LOOP_FADE = 0.05             # crossfaded over its end
+LOOP = (46.0, 48.0)          # ten turns of the disc, nothing else heard
+LOOP_FADE = 0.08             # crossfaded over its end, at equal power
+START_STEADY = (8.72, 9.30)  # the whirr after the start's knock: the loop is brought to its level
 START = (8.625, 9.305)       # its last 50 ms fade, as the loop comes in
 STOP = (7.45, 7.85)          # its first 30 ms fade in, as the loop goes
 STEPS = [24.0485, 24.6412, 25.2382, 25.8340, 11.9700]  # each click's onset
@@ -62,17 +65,29 @@ def high_pass(x, fc=150.0):
     return y
 
 
+def equal_power(n):
+    """Rising and falling gains whose powers add up to one all along."""
+    t = np.linspace(0.0, 1.0, n)
+    return np.sin(t * np.pi / 2), np.cos(t * np.pi / 2)
+
+
 def cut(x, a, b):
     return x[int(round(a * RATE)):int(round(b * RATE))].copy()
 
 
-def fade(s, into=0.0, out=0.0):
+def fade(s, into=0.0, out=0.0, power=False):
+    """Linear fades, or with `power` the halves of an equal-power crossfade
+    whose other half the player makes (the loop going or coming)."""
     n_in, n_out = int(into * RATE), int(out * RATE)
     if n_in:
-        s[:n_in] *= np.linspace(0.0, 1.0, n_in)
+        s[:n_in] *= equal_power(n_in)[0] if power else np.linspace(0.0, 1.0, n_in)
     if n_out:
-        s[-n_out:] *= np.linspace(1.0, 0.0, n_out)
+        s[-n_out:] *= equal_power(n_out)[1] if power else np.linspace(1.0, 0.0, n_out)
     return s
+
+
+def rms(s):
+    return float(np.sqrt(np.mean(s * s)))
 
 
 def main():
@@ -86,15 +101,26 @@ def main():
     x = high_pass(raw)
 
     sounds = []
-    # The loop: its end crossfaded into its start.
-    body = cut(x, LOOP[0], LOOP[1] + LOOP_FADE)
+    # The loop: its end where it is most like its start (within 10 ms of
+    # ten turns), crossfaded into it at equal power, and brought to the
+    # level the whirr has after a start.
     n = int(LOOP_FADE * RATE)
-    loop = body[:-n].copy()
-    ramp = np.linspace(0.0, 1.0, n)
-    loop[:n] = loop[:n] * ramp + body[-n:] * (1 - ramp)
+    first = int(LOOP[0] * RATE)
+    head = x[first:first + n]
+    best, best_end = -2.0, int(LOOP[1] * RATE)
+    for end in range(int((LOOP[1] - 0.01) * RATE), int((LOOP[1] + 0.01) * RATE)):
+        tail = x[end:end + n]
+        c = float(np.dot(head, tail) / (np.linalg.norm(head) * np.linalg.norm(tail) + 1e-9))
+        if c > best:
+            best, best_end = c, end
+    loop = x[first:best_end].copy()
+    rise, fall = equal_power(n)
+    loop[:n] = loop[:n] * rise + x[best_end:best_end + n] * fall
+    loop *= rms(cut(x, *START_STEADY)) / rms(loop)
+    print(f'loop: {len(loop) / RATE:.4f} s, seam correlation {best:.2f}, rms {rms(loop):.0f}')
     sounds.append((0, 0, loop))
-    sounds.append((1, 0, fade(cut(x, *START), into=0.002, out=0.05)))
-    sounds.append((2, 0, fade(cut(x, *STOP), into=0.03, out=0.06)))
+    sounds.append((1, 0, fade(cut(x, *START), into=0.002, out=0.05, power=True)))
+    sounds.append((2, 0, fade(cut(x, *STOP), into=0.03, out=0.06, power=True)))
     for variant, onset in enumerate(STEPS):
         sounds.append((3, variant, fade(cut(x, onset - 0.003, onset + STEP_LENGTH), into=0.001, out=0.025)))
     sounds.append((4, 0, fade(cut(x, *SEEK_IN), into=0.002, out=0.02)))

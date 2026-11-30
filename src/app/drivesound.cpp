@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 #include <QByteArray>
 #include <QFile>
@@ -118,7 +119,8 @@ void DriveSound::mix(std::vector<int16_t>& stereo, int rate, bool motor, int ste
             else
                 loopGain_ = std::clamp(loopGain_ + (running_ ? loopFadeIn : -quickFade), 0.0f, 1.0f);
             if (loopGain_ > 0.0f) {
-                sound += sampleAt(*loop, loopAt_) * loopGain_;
+                // At equal power with the start or the stop it meets.
+                sound += sampleAt(*loop, loopAt_) * std::sin(loopGain_ * 1.5707963f);
                 loopAt_ += step;
                 if (loopAt_ >= static_cast<double>(loop->size()))
                     loopAt_ -= static_cast<double>(loop->size());
