@@ -833,6 +833,172 @@ std::vector<Fdc::LoggedCommand> Fdc::log() const
     return out;
 }
 
+// The "TXFD" state: a version byte, then the fields in the order below,
+// little-endian. Times are signed offsets from the snapshot's moment.
+namespace {
+constexpr uint8_t kStateVersion = 1;
+constexpr size_t kMaxBuffer = 0x10000;
+}  // namespace
+
+std::vector<uint8_t> Fdc::saveState(uint64_t now) const
+{
+    std::vector<uint8_t> out;
+    auto put = [&](uint64_t value, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+    };
+    auto putTime = [&](uint64_t at) { put(at - now, 8); };  // modulo 2^64: a time past is negative
+    put(kStateVersion, 1);
+    put((motor_ ? 0x01 : 0) | (specified_ ? 0x02 : 0) | (haveSt3_ ? 0x04 : 0) | (byteReady_ ? 0x08 : 0)
+            | (stopAfterSector_ ? 0x10 : 0),
+        1);
+    put(specify_[0], 1);
+    put(specify_[1], 1);
+    put(stepRate_, 1);
+    put(lastSt3_, 1);
+    put(static_cast<uint8_t>(phase_), 1);
+    put(static_cast<uint8_t>(exec_), 1);
+    put(static_cast<uint8_t>(op_), 1);
+    out.insert(out.end(), command_, command_ + 9);
+    put(static_cast<uint64_t>(commandLength_), 1);
+    put(static_cast<uint64_t>(commandCount_), 1);
+    out.insert(out.end(), result_, result_ + 7);
+    put(static_cast<uint64_t>(resultLength_), 1);
+    put(static_cast<uint64_t>(resultCount_), 1);
+    for (int value : {unit_, head_})
+        put(static_cast<uint64_t>(value), 1);
+    for (uint8_t value : {c_, h_, r_, n_, st0_, st1_, st2_})
+        put(value, 1);
+    put(static_cast<uint64_t>(static_cast<uint16_t>(sectorIndex_)), 2);
+    put(static_cast<uint64_t>(static_cast<uint16_t>(sectorsLeft_)), 2);
+    putTime(motorOnTime_);
+    putTime(eventTime_);
+    putTime(byteTime_);
+    for (int u = 0; u < kDrives; ++u) {
+        put(presentCylinder_[u], 1);
+        put((seeking_[u] ? 0x01 : 0) | (interruptPending_[u] ? 0x02 : 0), 1);
+        put(interruptStatus_[u], 1);
+        putTime(seekDone_[u]);
+    }
+    for (const Drive& drive : drives_) {
+        put(static_cast<uint64_t>(drive.cylinder), 1);
+        put(static_cast<uint64_t>(drive.nextSector), 2);
+    }
+    put(execBytes_, 4);
+    put(bufferPos_, 4);
+    put(buffer_.size(), 4);
+    out.insert(out.end(), buffer_.begin(), buffer_.end());
+    return out;
+}
+
+bool Fdc::restoreState(const uint8_t* data, size_t size, uint64_t now)
+{
+    size_t at = 0;
+    bool short_ = false;
+    auto get = [&](int bytes) {
+        uint64_t value = 0;
+        if (at + static_cast<size_t>(bytes) > size) {
+            short_ = true;
+            return value;
+        }
+        for (int i = 0; i < bytes; ++i)
+            value |= static_cast<uint64_t>(data[at + static_cast<size_t>(i)]) << (8 * i);
+        at += static_cast<size_t>(bytes);
+        return value;
+    };
+    auto getTime = [&] { return now + get(8); };
+    if (get(1) != kStateVersion)
+        return false;
+
+    // Read into a copy, so that a damaged chunk changes nothing.
+    Fdc s;
+    s.fast_ = fast_;
+    s.fourDrives_ = fourDrives_;
+    const uint64_t flags = get(1);
+    s.motor_ = flags & 0x01;
+    s.specified_ = flags & 0x02;
+    s.haveSt3_ = flags & 0x04;
+    s.byteReady_ = flags & 0x08;
+    s.stopAfterSector_ = flags & 0x10;
+    s.specify_[0] = static_cast<uint8_t>(get(1));
+    s.specify_[1] = static_cast<uint8_t>(get(1));
+    s.stepRate_ = static_cast<uint8_t>(get(1) & 0x0F);
+    s.lastSt3_ = static_cast<uint8_t>(get(1));
+    const uint64_t phase = get(1), exec = get(1), op = get(1);
+    if (phase > static_cast<uint8_t>(Phase::Result) || exec > static_cast<uint8_t>(Exec::Finish)
+        || op > static_cast<uint8_t>(Op::ReadTrack))
+        return false;
+    s.phase_ = static_cast<Phase>(phase);
+    s.exec_ = static_cast<Exec>(exec);
+    s.op_ = static_cast<Op>(op);
+    for (uint8_t& byte : s.command_)
+        byte = static_cast<uint8_t>(get(1));
+    s.commandLength_ = static_cast<int>(get(1));
+    s.commandCount_ = static_cast<int>(get(1));
+    for (uint8_t& byte : s.result_)
+        byte = static_cast<uint8_t>(get(1));
+    s.resultLength_ = static_cast<int>(get(1));
+    s.resultCount_ = static_cast<int>(get(1));
+    if (s.commandLength_ > 9 || s.commandCount_ > 9 || s.resultLength_ > 7 || s.resultCount_ > 7)
+        return false;
+    s.unit_ = static_cast<int>(get(1) & 3);
+    s.head_ = static_cast<int>(get(1) & 1);
+    for (uint8_t* value : {&s.c_, &s.h_, &s.r_, &s.n_, &s.st0_, &s.st1_, &s.st2_})
+        *value = static_cast<uint8_t>(get(1));
+    s.sectorIndex_ = static_cast<int16_t>(get(2));
+    s.sectorsLeft_ = static_cast<int16_t>(get(2));
+    s.motorOnTime_ = getTime();
+    s.eventTime_ = getTime();
+    s.byteTime_ = getTime();
+    for (int u = 0; u < kDrives; ++u) {
+        s.presentCylinder_[u] = static_cast<uint8_t>(get(1));
+        const uint64_t unitFlags = get(1);
+        s.seeking_[u] = unitFlags & 0x01;
+        s.interruptPending_[u] = unitFlags & 0x02;
+        s.interruptStatus_[u] = static_cast<uint8_t>(get(1));
+        s.seekDone_[u] = getTime();
+    }
+    int cylinders[kDrives], nextSectors[kDrives];
+    for (int d = 0; d < kDrives; ++d) {
+        cylinders[d] = std::min(static_cast<int>(get(1)), kLastCylinder);
+        nextSectors[d] = static_cast<int>(get(2));
+    }
+    s.execBytes_ = static_cast<uint32_t>(get(4));
+    s.bufferPos_ = static_cast<size_t>(get(4));
+    const size_t length = static_cast<size_t>(get(4));
+    if (short_ || length > kMaxBuffer || at + length > size || s.bufferPos_ > length)
+        return false;
+    s.buffer_.assign(data + at, data + at + length);
+
+    // The discs stay; the rest is the snapshot's.
+    std::unique_ptr<Disc> discs[kDrives];
+    bool singleSided[kDrives];
+    for (int d = 0; d < kDrives; ++d) {
+        discs[d] = std::move(drives_[d].disc);
+        singleSided[d] = drives_[d].singleSidedRead;
+    }
+    *this = std::move(s);
+    for (int d = 0; d < kDrives; ++d) {
+        drives_[d].disc = std::move(discs[d]);
+        drives_[d].singleSidedRead = singleSided[d];
+        drives_[d].cylinder = cylinders[d];
+        drives_[d].nextSector = nextSectors[d];
+    }
+    now_ = now;
+    return true;
+}
+
+void Fdc::assumeAmsdos(bool plus)
+{
+    // SRT 10 (12 ms a step), HUT 1 or 15, HLT 1, no DMA.
+    specify_[0] = plus ? 0xAF : 0xA1;
+    specify_[1] = 0x03;
+    stepRate_ = 0x0A;
+    specified_ = true;
+    for (int u = 0; u < kDrives; ++u)
+        presentCylinder_[u] = static_cast<uint8_t>(drives_[physicalDrive(u)].cylinder);
+}
+
 Fdc::View Fdc::view(uint64_t now) const
 {
     View v;

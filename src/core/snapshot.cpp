@@ -148,7 +148,7 @@ bool loadSnapshot(Cpc& cpc, std::span<const uint8_t> data, std::string* error)
         return pages[n].get();
     };
     const size_t dumpSize = static_cast<size_t>(data[kDumpSize] | data[kDumpSize + 1] << 8) * 1024;
-    std::span<const uint8_t> plusChunk;
+    std::span<const uint8_t> plusChunk, fdcChunk;
     size_t pos = kHeaderSize;
     for (int n = 0; n < kMaxPages && static_cast<size_t>(n) * kPageSize < dumpSize; ++n) {
         // Short files exist; what is missing reads as 0.
@@ -165,6 +165,8 @@ bool loadSnapshot(Cpc& cpc, std::span<const uint8_t> data, std::string* error)
             unpack(data.subspan(pos + 8, available), page(data[pos + 3] - '0'));
         else if (std::memcmp(&data[pos], "CPC+", 4) == 0)
             plusChunk = data.subspan(pos + 8, available);
+        else if (std::memcmp(&data[pos], "TXFD", 4) == 0)
+            fdcChunk = data.subspan(pos + 8, available);
         pos += 8 + length;
     }
     if (!pages[0])
@@ -255,8 +257,14 @@ bool loadSnapshot(Cpc& cpc, std::span<const uint8_t> data, std::string* error)
     }
     psg.selectRegister(data[kPsgSelected]);
 
-    if (version >= 3)
-        cpc.fdc().writeMotor(data[kMotor] & 1, cpc.microseconds());
+    // The disc controller: TuxAPE's own snapshots hold all of it; from
+    // elsewhere, only its motor, and the rest as AMSDOS leaves it.
+    Fdc& fdc = cpc.fdc();
+    if (fdcChunk.empty() || !fdc.restoreState(fdcChunk.data(), fdcChunk.size(), cpc.microseconds())) {
+        fdc.assumeAmsdos(cpc.plus());
+        if (version >= 3)
+            fdc.writeMotor(data[kMotor] & 1, cpc.microseconds());
+    }
 
     // A Plus: what its ASIC held, over what the Gate Array's registers
     // have just said. The cartridge is not in the snapshot: it has to be
@@ -376,6 +384,13 @@ std::vector<uint8_t> saveSnapshot(Cpc& cpc, SnapshotMachine machine)
                                static_cast<uint8_t>(length >> 16), static_cast<uint8_t>(length >> 24)});
         out.insert(out.end(), plus.begin(), plus.end());
     }
+    // The disc controller as only TuxAPE reads it; other programs skip
+    // a chunk they do not know.
+    const std::vector<uint8_t> fdc = cpc.fdc().saveState(cpc.microseconds());
+    const uint32_t fdcLength = static_cast<uint32_t>(fdc.size());
+    out.insert(out.end(), {'T', 'X', 'F', 'D', static_cast<uint8_t>(fdcLength), static_cast<uint8_t>(fdcLength >> 8),
+                           static_cast<uint8_t>(fdcLength >> 16), static_cast<uint8_t>(fdcLength >> 24)});
+    out.insert(out.end(), fdc.begin(), fdc.end());
     return out;
 }
 

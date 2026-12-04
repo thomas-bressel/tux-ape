@@ -77,7 +77,8 @@ int main(int argc, char* argv[])
     QTemporaryDir folder;
     const QString path = folder.filePath("state.sna");
     CHECK(window.saveSnapshotFile(path));
-    CHECK_EQ(QFileInfo(path).size(), 0x100 + 128 * 1024);
+    // The header, 128K, and the disc controller's chunk.
+    CHECK(QFileInfo(path).size() > 0x100 + 128 * 1024 + 8);
     CHECK(update && update->isEnabled());
 
     // The machine moves on...

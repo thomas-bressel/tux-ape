@@ -53,6 +53,21 @@ public:
     // Drive whose activity light is on, or -1.
     int activeDrive() const { return motor_ ? physicalDrive(unit_) : -1; }
 
+    // ---- For snapshots (TuxAPE's "TXFD" chunk) ----
+
+    // All the controller holds and the heads' places, not the discs: what
+    // SPECIFY set, the track it thinks each head is on, the command in
+    // progress, the disc's angle. Times are kept from `now`, so that the
+    // state comes back on a machine whose clock is elsewhere.
+    std::vector<uint8_t> saveState(uint64_t now) const;
+    // False, the controller untouched, if `data` is not such a state.
+    bool restoreState(const uint8_t* data, size_t size, uint64_t now);
+    // For a snapshot without that state: the controller as AMSDOS leaves it
+    // (SPECIFY 03 A1 03 on a CPC, 03 AF 03 on a Plus), each of its tracks
+    // where the head is. Without it, the step rate would be 32 ms and the
+    // tracks 0, and AMSDOS's seeks would fail until a reset.
+    void assumeAmsdos(bool plus);
+
     // ---- For the debugger (the Disc Controller window) ----
 
     // What the controller is doing, as a read of its main status register

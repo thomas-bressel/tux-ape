@@ -9,6 +9,7 @@
 
 #include "check.h"
 #include "core/cpc.h"
+#include "core/disc.h"
 #include "core/files.h"
 #include "core/snapshot.h"
 
@@ -183,7 +184,9 @@ void layout()
     Cpc cpc;
     dress(cpc);
     const std::vector<uint8_t> s = saveSnapshot(cpc, SnapshotMachine::Cpc664);
-    CHECK_EQ(s.size(), 0x100 + 128 * 1024);
+    // 128K after the header, then TuxAPE's disc controller chunk.
+    CHECK(s.size() > 0x100 + 128 * 1024 + 8);
+    CHECK(std::memcmp(&s[0x100 + 128 * 1024], "TXFD", 4) == 0);
     CHECK(std::memcmp(s.data(), "MV - SNA", 8) == 0);
     CHECK_EQ(s[0x10], 3);
     CHECK_EQ(s[0x11], 0x34);  // F
@@ -316,6 +319,78 @@ void refusals()
     CHECK(!snapshotInfo(junk, info));
 }
 
+// The disc controller comes back as it was: what SPECIFY set and the track
+// it thinks the head is on, without which AMSDOS's seeks fail after a
+// snapshot is loaded (and a recorded session started); a seek in progress
+// ends as late after the snapshot as it would have. A snapshot from another
+// program, without that chunk, has the controller as AMSDOS leaves it.
+void discController()
+{
+    Cpc cpc;
+    Fdc& fdc = cpc.fdc();
+    auto disc = std::make_unique<Disc>();
+    disc->format(defaultDiscFormat());
+    fdc.drive(0).disc = std::move(disc);
+    cpc.run(5000);
+    uint64_t now = cpc.microseconds();
+    fdc.writeMotor(1, now);
+    for (uint8_t b : {0x03, 0xD1, 0x03, 0x0F, 0x00, 0x05})  // SPECIFY 6 ms steps, SEEK 5
+        fdc.writeData(b, now += 20);
+    cpc.run(40000);  // 30 ms: done
+    now = cpc.microseconds();
+    fdc.writeData(0x08, now);  // SENSE INTERRUPT
+    CHECK_EQ(fdc.readData(now + 20), 0x20);
+    CHECK_EQ(fdc.readData(now + 40), 5);
+    for (uint8_t b : {0x0F, 0x00, 0x09})  // SEEK 9: four steps, 24 ms
+        fdc.writeData(b, now += 60);
+    cpc.run(10000);
+    const Fdc::View before = fdc.view(cpc.microseconds());
+    CHECK(before.units[0].seeking);
+    const std::vector<uint8_t> s = saveSnapshot(cpc);
+
+    Cpc other;
+    other.fdc().drive(0).disc = std::make_unique<Disc>(*cpc.fdc().drive(0).disc);
+    other.run(77777);  // its clock elsewhere
+    CHECK(loadSnapshot(other, s));
+    const Fdc::View after = other.fdc().view(other.microseconds());
+    CHECK(after.specified);
+    CHECK_EQ(after.specify[0], 0xD1);
+    CHECK_EQ(other.fdc().stepMicroseconds(), 6000);
+    CHECK_EQ(after.units[0].presentCylinder, 9);
+    CHECK(after.units[0].seeking);
+    CHECK_EQ(after.units[0].seekLeft, before.units[0].seekLeft);
+    CHECK(after.motor);
+    CHECK_EQ(after.motorOnFor, before.motorOnFor);
+    CHECK_EQ(after.position, before.position);  // the disc at the same angle
+    CHECK(other.fdc().drive(0).disc != nullptr);  // the disc stays in
+
+    // From another program: the chunk is the last thing in the file.
+    std::vector<uint8_t> foreignFile = s;
+    foreignFile.resize(0x100 + 128 * 1024);
+    Cpc third;
+    third.fdc().drive(0).cylinder = 17;  // where the head was left
+    CHECK(loadSnapshot(third, foreignFile));
+    const Fdc::View assumed = third.fdc().view(third.microseconds());
+    CHECK(assumed.specified);
+    CHECK_EQ(assumed.specify[0], 0xA1);
+    CHECK_EQ(assumed.specify[1], 0x03);
+    CHECK_EQ(third.fdc().stepMicroseconds(), 12000);
+    CHECK_EQ(assumed.units[0].presentCylinder, 17);
+    CHECK_EQ(assumed.units[1].presentCylinder, 0);
+    CHECK(assumed.motor);  // from the header
+
+    Fdc plus;
+    plus.assumeAmsdos(true);
+    CHECK_EQ(plus.view(0).specify[0], 0xAF);
+
+    // A damaged chunk is refused, the controller left alone.
+    std::vector<uint8_t> state = fdc.saveState(cpc.microseconds());
+    state.resize(state.size() / 2);
+    Fdc untouched;
+    CHECK(!untouched.restoreState(state.data(), state.size(), 0));
+    CHECK(!untouched.view(0).specified);
+}
+
 // Snapshots made by other emulators, if a folder of them is given.
 void foreign(const std::filesystem::path& folder)
 {
@@ -357,6 +432,7 @@ int main(int argc, char* argv[])
     halted();
     bigDump();
     refusals();
+    discController();
     if (argc > 1)
         foreign(argv[1]);
     return checkSummary("snapshot");
