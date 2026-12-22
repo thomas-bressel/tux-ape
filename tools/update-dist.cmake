@@ -17,6 +17,8 @@
 #   dist/library/      the project's library/: the Library window's
 #                      folders and the programs TuxAPE comes with
 #   dist/assembly/     assembler sources: the project's assembly/
+#   dist/gotek/        the Gotek's USB key: the project's gotek/, the HxC
+#                      Manager and its configuration
 #   dist/dsk/          the user's disc images: none to begin with
 #   dist/img/          what the cards keep, blank: an X-MASS disc of no
 #                      sector written yet, and an X-MEM flash all erased
@@ -33,7 +35,7 @@ if(NOT DEFINED DIST)
     set(DIST "${ROOT}/dist")
 endif()
 
-foreach(folder lib roms profile plugins library assembly dsk img savestates)
+foreach(folder lib roms profile plugins library assembly gotek dsk img savestates)
     file(MAKE_DIRECTORY "${DIST}/${folder}")
 endforeach()
 
@@ -98,6 +100,7 @@ endfunction()
 add_missing("${ROOT}/roms" "${DIST}/roms")
 add_missing("${ROOT}/profile" "${DIST}/profile")
 add_missing("${ROOT}/assembly" "${DIST}/assembly")
+add_missing("${ROOT}/gotek" "${DIST}/gotek")
 if(EXISTS "${ROOT}/plugins/README.md" AND NOT EXISTS "${DIST}/plugins/README.md")
     file(COPY_FILE "${ROOT}/plugins/README.md" "${DIST}/plugins/README.md")
 endif()

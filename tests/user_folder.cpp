@@ -31,9 +31,14 @@ int main()
     QDir().mkpath(program + "/library/Games/Action");
     write(program + "/library/Utilities/xmem-install.dsk");
     write(program + "/assembly/hello.asm");
+    write(program + "/gotek/HXCSDFE.CFG");
 
     // Installed: all of it.
     fillUserFolder(program, home, "1.1.2");
+    // The Gotek's key too, where it can be written: the HxC Manager saves
+    // its slots on it.
+    CHECK(QFileInfo::exists(home + "/gotek/HXCSDFE.CFG"));
+    CHECK(QFileInfo(home + "/gotek/HXCSDFE.CFG").isWritable());
     CHECK(QDir(home + "/library/Games/Action").exists());
     CHECK(QFileInfo::exists(home + "/library/Utilities/xmem-install.dsk"));
     CHECK(QFileInfo::exists(home + "/assembly/hello.asm"));

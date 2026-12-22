@@ -70,7 +70,8 @@ void fillUserFolder(const QString& program, const QString& home, const QString& 
     if (!first && done.open(QIODevice::ReadOnly) && QString::fromUtf8(done.readAll()).trimmed() == version)
         return;
     done.close();
-    for (const char* folder : {"library", "assembly", "img"})
+    // The Gotek's key among them: it writes on it.
+    for (const char* folder : {"library", "assembly", "img", "gotek"})
         if (QDir(program).exists(folder))
             addMissing(program + '/' + folder, home + '/' + folder, first);
     if (first)

@@ -2553,15 +2553,21 @@ void MainWindow::useGotek(int drive)
     if (discs_->gotekDrive() == drive || !saveBeforeLeaving(drive))
         return;
     discs_->setGotek(drive);
-    // Its key: the one it had, if the folder is still there; else one to
-    // choose.
-    if (discs_->gotekKey().isEmpty() || !QFileInfo(discs_->gotekKey()).isDir())
-        chooseGotekKey();
+    // Its key: the one it had, if the folder is still there; else the one
+    // TuxAPE comes with (gotek/, the HxC Manager on it); else one to choose.
+    if (discs_->gotekKey().isEmpty() || !QFileInfo(discs_->gotekKey()).isDir()) {
+        if (const QString ready = userFolder() + QStringLiteral("/gotek"); QFileInfo(ready).isDir())
+            report(discs_->setGotekKey(ready));
+        else
+            chooseGotekKey();
+    }
 }
 
 void MainWindow::chooseGotekKey()
 {
-    const QString start = discs_->gotekKey().isEmpty() ? userFolder() : discs_->gotekKey();
+    QString start = discs_->gotekKey();
+    if (start.isEmpty())
+        start = QFileInfo(userFolder() + QStringLiteral("/gotek")).isDir() ? userFolder() + QStringLiteral("/gotek") : userFolder();
     const QString folder = QFileDialog::getExistingDirectory(this, tr("The Gotek's USB Key: a Folder"), start);
     if (!folder.isEmpty())
         report(discs_->setGotekKey(folder));

@@ -41,6 +41,10 @@ CMakeUserPresets.json
 
 # ROM images the user keeps for the emulated machine: not ours to version.
 /roms/
+
+# The Gotek's USB key TuxAPE comes with: the HxC Manager (NoRecess's) and
+# its configuration, not ours to version either.
+/gotek/
 /roms-avant-convention.tar.gz
 
 # The plugins the user installed: programs of their own makers. The folder
