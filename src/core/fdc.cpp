@@ -92,12 +92,29 @@ void Fdc::reset()
 
 bool Fdc::ready(int unit) const
 {
-    return motor_ && drives_[physicalDrive(unit)].disc != nullptr;
+    const Drive& drive = drives_[physicalDrive(unit)];
+    return motor_ && (drive.disc != nullptr || (drive.device && drive.device->ready()));
+}
+
+bool Fdc::writeProtected(const Drive& drive) const
+{
+    if (drive.device && drive.device->ownTrack(drive.cylinder, head_))
+        return false;
+    return !drive.disc || drive.disc->writeProtected;
+}
+
+bool Fdc::deviceTrack()
+{
+    Drive& drive = currentDrive();
+    return drive.device && drive.device->ownTrack(drive.cylinder, head_);
 }
 
 DiscTrack* Fdc::currentTrack()
 {
     Drive& drive = currentDrive();
+    if (drive.device)
+        if (DiscTrack* own = drive.device->ownTrack(drive.cylinder, head_))
+            return own;
     if (!drive.disc)
         return nullptr;
     DiscTrack* track = drive.disc->track(drive.cylinder, head_);
@@ -312,7 +329,7 @@ void Fdc::startCommand(uint64_t now)
             st3 |= 0x10;
         if (ready(unit_))
             st3 |= 0x20;
-        if (!drive.disc || drive.disc->writeProtected)
+        if (writeProtected(drive))
             st3 |= 0x40;
         result_[0] = st3;
         lastSt3_ = st3;
@@ -396,9 +413,11 @@ void Fdc::startSeek(int unit, int target, bool recalibrate, uint64_t now)
         // the head is, which need not be where the head really is.
         const int delta = target - presentCylinder_[unit];
         steps = std::abs(delta);
-        drive.cylinder = std::clamp(drive.cylinder + delta, 0, kLastCylinder);
+        drive.cylinder = std::clamp(drive.cylinder + delta, 0, drive.device ? drive.device->lastCylinder() : kLastCylinder);
         presentCylinder_[unit] = static_cast<uint8_t>(target);
     }
+    if (drive.device)
+        drive.device->headMoved(drive.cylinder);
 
     seeking_[unit] = true;
     seekDone_[unit] = now + static_cast<uint64_t>(steps) * stepTime();
@@ -418,7 +437,7 @@ void Fdc::startReadWrite(uint64_t now)
         notReady(now);
         return;
     }
-    if (op_ == Op::Write && currentDrive().disc->writeProtected) {
+    if (op_ == Op::Write && writeProtected(currentDrive())) {
         st1_ |= St1NotWritable;
         finish(now, 0);
         return;
@@ -542,6 +561,8 @@ void Fdc::startTransfer(uint64_t now)
     }
 
     buffer_.assign(static_cast<size_t>(transferLength()), 0);
+    if ((op_ == Op::Read || op_ == Op::ReadTrack || op_ == Op::Scan) && deviceTrack())
+        currentDrive().device->reading(sector);
     if (op_ == Op::Read || op_ == Op::ReadTrack) {
         // Asking for more than was recorded reads on into whatever follows;
         // here, the same bytes again.
@@ -622,7 +643,10 @@ void Fdc::sectorDone(uint64_t now)
         sector.nextCopy = 0;
         if (sector.data.size() != before)
             track->updateLayout();
-        drive.disc->modified = true;
+        if (deviceTrack())
+            drive.device->written(sector);
+        else if (drive.disc)
+            drive.disc->modified = true;
         break;
     }
 
@@ -728,7 +752,7 @@ void Fdc::startFormat(uint64_t now)
         notReady(now);
         return;
     }
-    if (currentDrive().disc->writeProtected) {
+    if (writeProtected(currentDrive())) {
         st1_ |= St1NotWritable;
         finish(now, 0);
         return;
@@ -749,7 +773,9 @@ void Fdc::finishFormat(uint64_t now)
         notReady(now);
         return;
     }
-    drive.disc->formatTrack(drive.cylinder, head_, buffer_, command_[4], command_[5]);
+    // A device's own track is not formatted; a disc may not be there.
+    if (!deviceTrack() && drive.disc)
+        drive.disc->formatTrack(drive.cylinder, head_, buffer_, command_[4], command_[5]);
     if (buffer_.size() >= 4) {
         c_ = buffer_[buffer_.size() - 4];
         h_ = buffer_[buffer_.size() - 3];
@@ -960,7 +986,7 @@ bool Fdc::restoreState(const uint8_t* data, size_t size, uint64_t now)
     }
     int cylinders[kDrives], nextSectors[kDrives];
     for (int d = 0; d < kDrives; ++d) {
-        cylinders[d] = std::min(static_cast<int>(get(1)), kLastCylinder);
+        cylinders[d] = static_cast<int>(get(1));  // a Gotek's head goes to 255
         nextSectors[d] = static_cast<int>(get(2));
     }
     s.execBytes_ = static_cast<uint32_t>(get(4));

@@ -57,6 +57,9 @@ void Cpc::coldReset()
     cpu_.powerOn();
     monitor_.reset();
     reset();
+    // A Gotek is powered by the machine: it starts again from its key.
+    if (gotek_)
+        gotek_->powerOn();
 }
 
 void Cpc::run(uint32_t microseconds)
@@ -193,6 +196,15 @@ void Cpc::fitIde(const std::string& file)
         ide_.reset();
     else if (!ide_ || ide_->file() != file)
         ide_ = std::make_unique<IdeDisc>(file);
+}
+
+void Cpc::fitGotek(int drive)
+{
+    if (gotek_ && gotek_->drive() == drive)
+        return;
+    gotek_.reset();
+    if (drive >= 0 && drive < Fdc::kDrives)
+        gotek_ = std::make_unique<Gotek>(fdc_, drive);
 }
 
 void Cpc::multifaceStop()

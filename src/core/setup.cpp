@@ -311,6 +311,9 @@ bool saveCards(Cpc& cpc)
         else
             ok = false;
     }
+    // What a Gotek's image was given, to its file on the key.
+    if (Gotek* gotek = cpc.gotek(); gotek && !gotek->flush())
+        ok = false;
     // A Dandanator's flash written by the machine (a romset's own writer).
     if (Dandanator* cart = cpc.dandanator(); cart && cart->changed() && !cpc.dandanatorFile().empty()) {
         if (keep(cpc.dandanatorFile(), cart->flash()))

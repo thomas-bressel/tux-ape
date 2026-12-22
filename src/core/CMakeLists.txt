@@ -15,6 +15,7 @@ add_library(tuxape_core STATIC
     fdc.cpp
     files.cpp
     gate_array.cpp
+    gotek.cpp
     ide.cpp
     inifile.cpp
     keymap.cpp
@@ -29,6 +30,7 @@ add_library(tuxape_core STATIC
     snapshot.cpp
     symbols.cpp
     tape.cpp
+    usbkey.cpp
     version.cpp
     winape_session.cpp
     xmem.cpp

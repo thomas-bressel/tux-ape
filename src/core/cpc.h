@@ -13,6 +13,7 @@
 #include "core/crtc.h"
 #include "core/fdc.h"
 #include "core/gate_array.h"
+#include "core/gotek.h"
 #include "core/ide.h"
 #include "core/keyboard.h"
 #include "core/memory.h"
@@ -228,6 +229,11 @@ public:
     // without a file's name, taken out. Null without one.
     void fitIde(const std::string& file);
     IdeDisc* ide() { return ide_.get(); }
+    // A Gotek with HxC's firmware (see gotek.h) in place of drive `drive`
+    // (0 for A:), whose disc goes; -1 takes it out, a 3" drive back in its
+    // place. Null without one.
+    void fitGotek(int drive);
+    Gotek* gotek() { return gotek_.get(); }
     bool plus() const { return plus_; }
     Asic& asic() { return asic_; }
     // The AMX mouse, on the joystick's port. The host says how far it has
@@ -505,6 +511,7 @@ private:
     std::string dandanatorFile_;
     std::string xmemFile_;
     std::unique_ptr<IdeDisc> ide_;
+    std::unique_ptr<Gotek> gotek_;  // after fdc_, whose drive it holds
     bool plus_ = false;
     AudioMixer audio_;
 

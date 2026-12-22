@@ -160,6 +160,11 @@ add_executable(ide ide.cpp)
 target_link_libraries(ide PRIVATE tuxape_core)
 add_test(NAME ide COMMAND ide)
 
+add_executable(gotek gotek.cpp)
+target_link_libraries(gotek PRIVATE tuxape_core)
+add_test(NAME gotek COMMAND gotek ${TUXAPE_TEST_ROMS})
+set_tests_properties(gotek PROPERTIES SKIP_RETURN_CODE 77)
+
 add_executable(disc_hfe disc_hfe.cpp)
 target_link_libraries(disc_hfe PRIVATE tuxape_core)
 add_test(NAME disc_hfe COMMAND disc_hfe ${TUXAPE_TEST_ROMS})

@@ -9,6 +9,27 @@
 
 namespace tuxape {
 
+// What may stand in a drive's place of a 3" drive's mechanism (a Gotek):
+// it says whether the drive is ready, how far its head goes, may show a
+// track of its own in place of the disc's, and hears where the head goes
+// and what is read from and written to that track of its own.
+class DriveDevice {
+public:
+    virtual ~DriveDevice() = default;
+    // Ready without a disc in it.
+    virtual bool ready() const = 0;
+    // The farthest track the head can be stepped to.
+    virtual int lastCylinder() const = 0;
+    // A track of its own under the head, or nullptr for the disc's.
+    virtual DiscTrack* ownTrack(int cylinder, int side) = 0;
+    // The head has been sent to `cylinder` (a seek or recalibration begun).
+    virtual void headMoved(int cylinder) = 0;
+    // A sector of its own track, about to be read: its data to be made.
+    virtual void reading(DiscSector& sector) = 0;
+    // And one just written.
+    virtual void written(const DiscSector& sector) = 0;
+};
+
 // NEC uPD765A floppy disc controller with its drives.
 //
 // The discs turn in real time: a sector can only be read when it comes
@@ -28,6 +49,8 @@ public:
         // single-headed drive would.
         bool singleSidedRead = false;
         int nextSector = 0;  // rotation stand-in for fast mode
+        // Something in place of the 3" mechanism, or nullptr; not owned.
+        DriveDevice* device = nullptr;
     };
 
     Fdc() { reset(); }
@@ -193,7 +216,10 @@ private:
     int physicalDrive(int unit) const { return fourDrives_ ? unit : unit & 1; }
     Drive& currentDrive() { return drives_[physicalDrive(unit_)]; }
     bool ready(int unit) const;
+    bool writeProtected(const Drive& drive) const;
     DiscTrack* currentTrack();
+    // The track under the head is the drive's device's own.
+    bool deviceTrack();
     // Sector the command in progress is working on, or nullptr if the disc
     // was taken out from under it.
     DiscSector* currentSector();
