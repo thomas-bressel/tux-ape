@@ -7,7 +7,9 @@
 //                       another program), the two are compared too.
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "check.h"
@@ -214,6 +216,72 @@ void testTracks()
 }
 
 // A real image, and the same disc as another program made a DSK of it.
+// The same sectors, flags and all, track for track.
+int differingTracks(const Disc& a, const Disc& b)
+{
+    int differing = std::abs(a.cylinders() - b.cylinders()) + std::abs(a.sides() - b.sides());
+    for (int cylinder = 0; cylinder < std::min(a.cylinders(), b.cylinders()); ++cylinder)
+        for (int side = 0; side < std::min(a.sides(), b.sides()); ++side) {
+            const DiscTrack* x = a.track(cylinder, side);
+            const DiscTrack* y = b.track(cylinder, side);
+            bool same = x && y && x->sectors.size() == y->sectors.size();
+            for (size_t i = 0; same && i < x->sectors.size(); ++i) {
+                const DiscSector& p = x->sectors[i];
+                const DiscSector& q = y->sectors[i];
+                same = p.c == q.c && p.h == q.h && p.r == q.r && p.n == q.n && p.st1 == q.st1 && p.st2 == q.st2
+                       && p.data == q.data;
+            }
+            differing += !same;
+        }
+    return differing;
+}
+
+// Written as HFE, read back the same: a whole disc of its own, then over
+// the file it came from, where only the track that changed is written
+// again and the rest of the file stays as it was, byte for byte.
+void testWrite()
+{
+    for (const char* name : {"DATA (SS 40)", "SYSTEM (DS 80)"}) {
+        Disc disc;
+        for (const DiscFormat& format : discFormats())
+            if (std::string(format.name) == name)
+                disc.format(format);
+        int seed = 1;
+        for (int cylinder = 0; cylinder < disc.cylinders(); ++cylinder)
+            for (int side = 0; side < disc.sides(); ++side)
+                for (DiscSector& sector : disc.track(cylinder, side)->sectors)
+                    sector.data = bytes(static_cast<int>(sector.data.size()), seed++);
+        // A deleted sector and one whose data was recorded badly.
+        disc.track(3, 0)->sectors[2].st2 = 0x40;
+        disc.track(4, 0)->sectors[5].st1 = 0x20;
+        disc.track(4, 0)->sectors[5].st2 = 0x20;
+        const std::vector<uint8_t> file = disc.toHfe();
+        const auto back = Disc::fromHfe(file);
+        CHECK(back.has_value());
+        if (!back)
+            continue;
+        CHECK_EQ(differingTracks(disc, *back), 0);
+
+        Disc changed = *back;
+        changed.track(7, 0)->sectors[1].data = bytes(512, 999);
+        const std::vector<uint8_t> again = changed.toHfe(file);
+        CHECK_EQ(again.size(), file.size());
+        const auto read = Disc::fromHfe(again);
+        CHECK(read && differingTracks(changed, *read) == 0);
+        // Only track 7's side 0 moved.
+        const size_t start = static_cast<size_t>(file[512 + 7 * 4] | file[512 + 7 * 4 + 1] << 8) * 512;
+        const size_t length = static_cast<size_t>(file[512 + 7 * 4 + 2] | file[512 + 7 * 4 + 3] << 8);
+        size_t outside = 0;
+        for (size_t i = 0; i < file.size(); ++i)
+            if (file[i] != again[i]) {
+                const size_t in = i - start;
+                outside += i < start || in >= length + 512 || (in % 512) >= 256;
+            }
+        CHECK_EQ(outside, 0u);
+        CHECK(again != file);
+    }
+}
+
 void testReal(const std::filesystem::path& folder)
 {
     const auto image = readFile(folder / "xmem" / "xmem_side-A.hfe");
@@ -244,6 +312,19 @@ void testReal(const std::filesystem::path& folder)
     }
     CHECK_EQ(sectors, 360);
     CHECK_EQ(differing, 0);
+
+    // A sector written on it, as a Gotek would: the file keeps its size,
+    // the other tracks their bits, and it reads back with the change.
+    Disc changed = *disc;
+    changed.track(10, 0)->sectors[0].data.assign(512, 0x5A);
+    const std::vector<uint8_t> written = changed.toHfe(*image);
+    CHECK_EQ(written.size(), image->size());
+    const auto back = Disc::fromHfe(written);
+    CHECK(back && differingTracks(changed, *back) == 0);
+    size_t moved = 0;
+    for (size_t i = 0; i < written.size(); ++i)
+        moved += written[i] != (*image)[i];
+    CHECK(moved > 0 && moved < 12600);
 }
 
 }  // namespace
@@ -251,6 +332,7 @@ void testReal(const std::filesystem::path& folder)
 int main(int argc, char* argv[])
 {
     testTracks();
+    testWrite();
     if (argc > 1)
         testReal(argv[1]);
     return checkSummary("disc_hfe");

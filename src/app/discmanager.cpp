@@ -49,10 +49,7 @@ QString DiscManager::insert(int drive, const QString& path)
     auto disc = Disc::fromImage({reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size())});
     if (!disc)
         return tr("%1 is not a disc image TuxAPE can read.").arg(QFileInfo(path).fileName());
-    // An HFE image is read, not written: the disc is as one with its tab
-    // open, and what is done to it stays in the machine.
-    const bool hfe = bytes.startsWith("HXCPICFE");
-    place(drive, std::make_unique<Disc>(std::move(*disc)), path, hfe || !QFileInfo(path).isWritable());
+    place(drive, std::make_unique<Disc>(std::move(*disc)), path, !QFileInfo(path).isWritable());
     return {};
 }
 
@@ -78,7 +75,15 @@ QString DiscManager::createBlank(int drive, const QString& path, const tuxape::D
 
 QString DiscManager::write(const Disc& disc, const QString& path)
 {
-    const std::vector<uint8_t> bytes = disc.toDsk();
+    // An HFE file stays one, written over what it holds: only the tracks
+    // that changed, the rest to the bit as it was.
+    QByteArray before;
+    if (QFile old(path); old.open(QIODevice::ReadOnly) && old.peek(8) == "HXCPICFE")
+        before = old.readAll();
+    const bool hfe = !before.isEmpty() || path.endsWith(QLatin1String(".hfe"), Qt::CaseInsensitive);
+    const std::vector<uint8_t> bytes
+        = hfe ? disc.toHfe({reinterpret_cast<const uint8_t*>(before.constData()), static_cast<size_t>(before.size())})
+              : disc.toDsk();
     // Written to a temporary file and renamed, so a failure part-way
     // cannot destroy the existing image.
     QSaveFile file(path);

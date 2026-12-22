@@ -349,6 +349,135 @@ void sectorsOf(const Cells& cells, DiscTrack& track)
     track.updateLayout();
 }
 
+// One side of a track as the FDC writes it, in bit cells as Cells reads
+// them: MFM, a clock cell before each bit, set only between two zeros.
+class CellWriter {
+public:
+    explicit CellWriter(size_t bytes) { cells_.reserve(bytes * 2); }
+    size_t bytes() const { return cells_.size() / 2; }
+    void byte(uint8_t value)
+    {
+        uint16_t word = 0;
+        for (int bit = 7; bit >= 0; --bit) {
+            const unsigned data = value >> bit & 1u;
+            word = static_cast<uint16_t>(word << 2 | (!previous_ && !data ? 2u : 0u) | data);
+            previous_ = data;
+        }
+        put(word);
+    }
+    void repeat(int count, uint8_t value)
+    {
+        for (int i = 0; i < count; ++i)
+            byte(value);
+    }
+    // A sync byte with a clock cell left out: &A1 (4489) or &C2 (5224).
+    void sync(uint16_t word)
+    {
+        put(word);
+        previous_ = word & 1u;
+    }
+    std::vector<uint8_t> take(size_t bytes)
+    {
+        // What is left of the revolution: gap.
+        while (this->bytes() < bytes)
+            byte(0x4E);
+        cells_.resize(bytes * 2);
+        return std::move(cells_);
+    }
+
+private:
+    void put(uint16_t word)
+    {
+        cells_.push_back(static_cast<uint8_t>(word >> 8));
+        cells_.push_back(static_cast<uint8_t>(word));
+    }
+    std::vector<uint8_t> cells_;
+    unsigned previous_ = 0;
+};
+
+// A track laid down as updateLayout() places its fields, in `bytes` bytes
+// of data (twice as many of cells). The gaps between sectors shrink if the
+// sectors would not fit otherwise. A sector whose CRC was bad is written
+// with a bad CRC; a weak sector, with its first copy.
+std::vector<uint8_t> encodeTrack(const DiscTrack& track, size_t bytes)
+{
+    constexpr uint16_t kSyncA1 = 0x4489, kSyncC2 = 0x5224;
+    int gap3 = track.gap3;
+    size_t needed = 80 + 12 + 4 + 50;
+    for (const DiscSector& sector : track.sectors)
+        needed += 12 + 4 + 4 + 2 + 22 + 12 + 4 + static_cast<size_t>(sector.copySize()) + 2;
+    if (!track.sectors.empty() && needed + track.sectors.size() * static_cast<size_t>(gap3) > bytes)
+        gap3 = static_cast<int>(std::max<size_t>(1, (bytes > needed ? bytes - needed : 0) / track.sectors.size()));
+
+    CellWriter out(bytes);
+    if (track.formatted()) {
+        out.repeat(80, 0x4E);
+        out.repeat(12, 0x00);
+        for (int i = 0; i < 3; ++i)
+            out.sync(kSyncC2);
+        out.byte(0xFC);
+        out.repeat(50, 0x4E);
+    }
+    auto field = [&](uint8_t mark, std::span<const uint8_t> body, bool badCrc) {
+        out.repeat(12, 0x00);
+        uint16_t crc = 0xFFFF;
+        for (int i = 0; i < 3; ++i) {
+            out.sync(kSyncA1);
+            crc = fieldCrc(crc, 0xA1);
+        }
+        out.byte(mark);
+        crc = fieldCrc(crc, mark);
+        for (const uint8_t value : body) {
+            out.byte(value);
+            crc = fieldCrc(crc, value);
+        }
+        if (badCrc)
+            crc = static_cast<uint16_t>(~crc);
+        out.byte(static_cast<uint8_t>(crc >> 8));
+        out.byte(static_cast<uint8_t>(crc));
+    };
+    for (const DiscSector& sector : track.sectors) {
+        const uint8_t id[4] = {sector.c, sector.h, sector.r, sector.n};
+        const bool dataError = sector.st2 & 0x20;
+        field(0xFE, id, (sector.st1 & 0x20) && !dataError);
+        out.repeat(22, 0x4E);
+        const size_t size = static_cast<size_t>(sector.copySize());
+        field(sector.deleted() ? 0xF8 : 0xFB, std::span(sector.data).first(std::min(size, sector.data.size())), dataError);
+        out.repeat(gap3, 0x4E);
+    }
+    return out.take(bytes);
+}
+
+bool sameTrack(const DiscTrack* a, const DiscTrack* b)
+{
+    const size_t count = a ? a->sectors.size() : 0;
+    if (count != (b ? b->sectors.size() : 0))
+        return false;
+    for (size_t i = 0; i < count; ++i) {
+        const DiscSector& x = a->sectors[i];
+        const DiscSector& y = b->sectors[i];
+        if (x.c != y.c || x.h != y.h || x.r != y.r || x.n != y.n || x.st1 != y.st1 || x.st2 != y.st2 || x.data != y.data)
+            return false;
+    }
+    return true;
+}
+
+// An HFE track's place in its block of 512 bytes: the sides take turns,
+// 256 bytes each, half the track's length for each side; the first cell
+// of a byte is its lowest bit.
+size_t hfeOffset(size_t i, int side)
+{
+    return (i / 256) * 512 + static_cast<size_t>(side) * 256 + i % 256;
+}
+
+uint8_t turned(uint8_t byte)
+{
+    uint8_t value = 0;
+    for (int bit = 0; bit < 8; ++bit, byte >>= 1)
+        value = static_cast<uint8_t>(value << 1 | (byte & 1));
+    return value;
+}
+
 }  // namespace
 
 std::optional<Disc> Disc::fromHfe(std::span<const uint8_t> file)
@@ -370,18 +499,11 @@ std::optional<Disc> Disc::fromHfe(std::span<const uint8_t> file)
     for (int cylinder = 0; cylinder < cylinders; ++cylinder) {
         const uint8_t* entry = &file[list + static_cast<size_t>(cylinder) * 4];
         const size_t start = static_cast<size_t>(le16(entry)) * kBlock;
-        const size_t length = std::min<size_t>(le16(entry + 2), start < file.size() ? file.size() - start : 0);
-        // The two sides take turns, 256 bytes each; a byte's first cell is
-        // in its lowest bit.
+        const size_t perSide = le16(entry + 2) / 2;
         std::vector<uint8_t> cells[2];
-        for (size_t at = 0; at < length; at += kBlock)
-            for (int side = 0; side < 2; ++side)
-                for (size_t i = at + static_cast<size_t>(side) * 256; i < std::min(at + static_cast<size_t>(side + 1) * 256, length); ++i) {
-                    uint8_t byte = file[start + i], turned = 0;
-                    for (int bit = 0; bit < 8; ++bit, byte >>= 1)
-                        turned = static_cast<uint8_t>(turned << 1 | (byte & 1));
-                    cells[side].push_back(turned);
-                }
+        for (int side = 0; side < 2; ++side)
+            for (size_t i = 0; i < perSide && start + hfeOffset(i, side) < file.size(); ++i)
+                cells[side].push_back(turned(file[start + hfeOffset(i, side)]));
         for (int side = 0; side < sides; ++side)
             sectorsOf(Cells(std::move(cells[side])), disc.tracks_[static_cast<size_t>(cylinder * sides + side)]);
     }
@@ -394,6 +516,68 @@ std::optional<Disc> Disc::fromImage(std::span<const uint8_t> file)
     if (auto disc = fromDsk(file))
         return disc;
     return fromHfe(file);
+}
+
+std::vector<uint8_t> Disc::toHfe(std::span<const uint8_t> original) const
+{
+    constexpr size_t kBlock = 512;
+    // Over the file it came from: only the tracks that differ from it are
+    // written again, in the same places and at the same lengths, the
+    // others left bit for bit as they were.
+    if (const auto before = original.empty() ? std::nullopt : fromHfe(original);
+        before && before->cylinders_ >= cylinders_ && before->sides_ == sides_) {
+        std::vector<uint8_t> file(original.begin(), original.end());
+        const size_t list = static_cast<size_t>(le16(&file[18])) * kBlock;
+        for (int cylinder = 0; cylinder < cylinders_; ++cylinder) {
+            const uint8_t* entry = &file[list + static_cast<size_t>(cylinder) * 4];
+            const size_t start = static_cast<size_t>(le16(entry)) * kBlock;
+            const size_t perSide = le16(entry + 2) / 2;
+            for (int side = 0; side < sides_; ++side) {
+                if (sameTrack(before->track(cylinder, side), track(cylinder, side)))
+                    continue;
+                const std::vector<uint8_t> cells = encodeTrack(*track(cylinder, side), perSide / 2);
+                for (size_t i = 0; i < cells.size() && start + hfeOffset(i, side) < file.size(); ++i)
+                    file[start + hfeOffset(i, side)] = turned(cells[i]);
+            }
+        }
+        return file;
+    }
+
+    // A file of its own: a 3" disc's revolution at 250 kbit/s, 6250 bytes,
+    // on each side.
+    constexpr size_t kPerSide = 2 * DiscTrack::kLength;
+    constexpr size_t kTrackBlocks = (kPerSide + 255) / 256;
+    const size_t listBlocks = (static_cast<size_t>(cylinders_) * 4 + kBlock - 1) / kBlock;
+    std::vector<uint8_t> file((1 + listBlocks + static_cast<size_t>(cylinders_) * kTrackBlocks) * kBlock, 0xFF);
+    std::memset(file.data(), 0xFF, kBlock);
+    std::memcpy(file.data(), "HXCPICFE", 8);
+    file[8] = 0;                                     // format revision
+    file[9] = static_cast<uint8_t>(cylinders_);
+    file[10] = static_cast<uint8_t>(sides_);
+    file[11] = 0;                                    // ISO/IBM MFM
+    file[12] = 250;                                  // kbit/s
+    file[13] = 0;
+    file[14] = file[15] = 0;                         // RPM: not said
+    file[16] = 0x06;                                 // an Amstrad CPC's drive
+    file[17] = 1;
+    file[18] = 1;                                    // the track list's block
+    file[19] = 0;
+    for (int cylinder = 0; cylinder < cylinders_; ++cylinder) {
+        const size_t start = (1 + listBlocks + static_cast<size_t>(cylinder) * kTrackBlocks) * kBlock;
+        uint8_t* entry = &file[kBlock + static_cast<size_t>(cylinder) * 4];
+        entry[0] = static_cast<uint8_t>(start / kBlock);
+        entry[1] = static_cast<uint8_t>(start / kBlock >> 8);
+        entry[2] = static_cast<uint8_t>(kPerSide * 2);
+        entry[3] = static_cast<uint8_t>(kPerSide * 2 >> 8);
+        // Both halves are there even on a single-sided disc.
+        for (int side = 0; side < 2; ++side) {
+            const DiscTrack* from = track(cylinder, side);
+            const std::vector<uint8_t> cells = encodeTrack(from ? *from : DiscTrack(), kPerSide / 2);
+            for (size_t i = 0; i < cells.size(); ++i)
+                file[start + hfeOffset(i, side)] = turned(cells[i]);
+        }
+    }
+    return file;
 }
 
 std::vector<uint8_t> Disc::toDsk() const

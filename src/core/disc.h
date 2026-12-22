@@ -96,8 +96,13 @@ public:
     // An HxC Floppy Emulator's .HFE image (the first kind of them, which
     // is what a Gotek with its firmware takes): the track as the head
     // reads it, bit cell by bit cell, from which the sectors are made out.
-    // Read only: a disc that has come from one is not written back to it.
     static std::optional<Disc> fromHfe(std::span<const uint8_t> file);
+    // And written back: over the `original` file it came from, only the
+    // tracks that changed are written again, in their places, so that the
+    // file keeps its size and what the others held to the bit (as a Gotek
+    // writes); without one, or if the disc no longer fits it, a file of
+    // its own, the tracks laid out as the FDC formats them.
+    std::vector<uint8_t> toHfe(std::span<const uint8_t> original = {}) const;
     // Either kind, told by what the file starts with.
     static std::optional<Disc> fromImage(std::span<const uint8_t> file);
 

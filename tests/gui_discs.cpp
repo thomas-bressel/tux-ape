@@ -124,8 +124,8 @@ int main(int argc, char* argv[])
     CHECK(!discs->insert(1, folder.filePath("missing.dsk")).isEmpty());
 
     // An HxC image (.hfe) is taken too (see disc_hfe for what is read of
-    // it), as a disc with its tab open: the file is writable, the disc is
-    // not, and the file is left as it is.
+    // it and how it is written), and written back as one: over the file,
+    // which keeps its size.
     const QString hfePath = folder.filePath("gotek.hfe");
     {
         QByteArray image(3 * 512, '\xAA');  // a header, the track list, a track with nothing on it
@@ -137,11 +137,16 @@ int main(int argc, char* argv[])
     }
     CHECK(QFileInfo(hfePath).isWritable());
     CHECK(discs->insert(1, hfePath).isEmpty());
-    CHECK(discs->info(1).path == hfePath && discs->info(1).readOnly);
-    CHECK(emulator.withMachine([](tuxape::Cpc& cpc) { return cpc.fdc().drive(1).disc->writeProtected; }));
+    CHECK(discs->info(1).path == hfePath && !discs->info(1).readOnly);
+    CHECK(!emulator.withMachine([](tuxape::Cpc& cpc) { return cpc.fdc().drive(1).disc->writeProtected; }));
     emulator.withMachine([](tuxape::Cpc& cpc) { cpc.fdc().drive(1).disc->modified = true; });
-    CHECK(discs->insert(1, imagePath).isEmpty());
+    CHECK(discs->save(1).isEmpty());
     CHECK_EQ(QFileInfo(hfePath).size(), 3 * 512);
+    {
+        QFile hfe(hfePath);
+        CHECK(hfe.open(QIODevice::ReadOnly) && hfe.read(8) == "HXCPICFE");
+    }
+    CHECK(discs->insert(1, imagePath).isEmpty());
 
     // Flip puts the spare (empty at first) in the drive, and back.
     discs->flip(0);
