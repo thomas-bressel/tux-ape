@@ -386,15 +386,22 @@ void Emulator::playSound()
     bool noisy = false;
     if (discSounds_) {
         int stepsIn = 0, stepsOut = 0;
+        // A Gotek makes no sound: neither its head, which is not there, nor
+        // the motor, which only a 3" drive with a disc in it lets be heard.
+        const int gotek = cpc_.gotek() ? cpc_.gotek()->drive() : -1;
+        bool spinning = false;
         for (int drive = 0; drive < 4; ++drive) {
             const int at = cpc_.fdc().drive(drive).cylinder;
-            if (at > headAt_[drive])
-                stepsIn += at - headAt_[drive];
-            else
-                stepsOut += headAt_[drive] - at;
+            if (drive != gotek) {
+                if (at > headAt_[drive])
+                    stepsIn += at - headAt_[drive];
+                else
+                    stepsOut += headAt_[drive] - at;
+                spinning = spinning || cpc_.fdc().drive(drive).disc != nullptr;
+            }
             headAt_[drive] = at;
         }
-        driveSound_.mix(noises_, audio_->sampleRate(), cpc_.fdc().motor(), stepsIn, stepsOut,
+        driveSound_.mix(noises_, audio_->sampleRate(), cpc_.fdc().motor() && (spinning || gotek < 0), stepsIn, stepsOut,
                         cpc_.fdc().stepMicroseconds());
         noisy = true;
     }

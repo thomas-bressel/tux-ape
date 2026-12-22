@@ -50,7 +50,8 @@ public:
 
     int drive() const { return drive_; }
 
-    // The key in its port, then the drive as just switched on with it.
+    // The key in its port, then the drive as just switched on with it. A
+    // folder that cannot be read leaves the key that was in.
     bool insertKey(const std::filesystem::path& folder, std::string* error = nullptr);
     void removeKey();
     bool keyPresent() const { return key_.present(); }
@@ -69,8 +70,9 @@ public:
     // The slot (or index) served, and how many there are.
     int slot() const { return slot_; }
     int slotCount() const { return static_cast<int>(images_.size()); }
-    // The image served, as the key names it; empty for none.
+    // The image served, as the key names it, and its file; empty for none.
     std::string imageName() const;
+    const std::filesystem::path& servedPath() const { return servedPath_; }
     bool directAccess() const { return directAccess_; }
 
     // The image served written back to its file if the machine changed

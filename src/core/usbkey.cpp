@@ -166,7 +166,10 @@ void UsbKey::scan(int folder, int depth)
         const auto written = std::filesystem::last_write_time(entry.path, ignored);
         if (!ignored) {
             using namespace std::chrono;
-            const auto when = time_point_cast<seconds>(clock_cast<system_clock>(written));
+            // As far from now on the system's clock as on the files' one:
+            // clock_cast is not in every library TuxAPE is built with.
+            const auto when = time_point_cast<seconds>(
+                system_clock::now() + duration_cast<system_clock::duration>(written - std::filesystem::file_time_type::clock::now()));
             const auto day = floor<days>(when);
             const year_month_day date(day);
             const hh_mm_ss<seconds> clock(when - day);

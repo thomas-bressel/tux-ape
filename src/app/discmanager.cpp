@@ -21,6 +21,11 @@ DiscManager::Info DiscManager::info(int drive) const
     info.path = current_[drive].path;
     info.readOnly = current_[drive].readOnly;
     emulator_->withMachine([&](Cpc& cpc) {
+        // A Gotek's: the image it serves from its key.
+        if (drive == gotekDrive_ && cpc.gotek()) {
+            info.path = QString::fromStdString(cpc.gotek()->servedPath().string());
+            info.readOnly = false;
+        }
         if (const Disc* disc = cpc.fdc().drive(drive).disc.get()) {
             info.present = true;
             info.modified = disc->modified;
@@ -32,6 +37,9 @@ DiscManager::Info DiscManager::info(int drive) const
 
 void DiscManager::place(int drive, std::unique_ptr<Disc> disc, const QString& path, bool readOnly)
 {
+    // A disc file in a Gotek's drive: a 3" drive is back.
+    if (drive == gotekDrive_)
+        setGotek(-1);
     if (disc)
         disc->writeProtected = readOnly && !allowTemporaryWrites_;
     current_[drive].path = path;
@@ -96,6 +104,10 @@ QString DiscManager::write(const Disc& disc, const QString& path)
 
 QString DiscManager::save(int drive)
 {
+    if (drive == gotekDrive_) {
+        const bool ok = emulator_->withMachine([](Cpc& cpc) { return !cpc.gotek() || cpc.gotek()->flush(); });
+        return ok ? QString() : tr("Cannot write the image back to the Gotek's key.");
+    }
     // Changes to a disc from a read-only file are temporary by definition.
     if (current_[drive].readOnly || current_[drive].path.isEmpty())
         return {};
@@ -126,6 +138,9 @@ void DiscManager::remove(int drive)
 
 void DiscManager::flip(int drive)
 {
+    // A Gotek has no other side to turn to: its buttons choose.
+    if (drive == gotekDrive_)
+        return;
     emulator_->withMachine([&](Cpc& cpc) { std::swap(cpc.fdc().drive(drive).disc, spare_[drive].disc); });
     std::swap(current_[drive].path, spare_[drive].path);
     std::swap(current_[drive].readOnly, spare_[drive].readOnly);
@@ -138,6 +153,8 @@ void DiscManager::setFourDrives(bool enabled)
         return;
     fourDrives_ = enabled;
     if (!enabled) {
+        if (gotekDrive_ >= 2)
+            setGotek(-1);
         remove(2);
         remove(3);
     }
@@ -147,6 +164,8 @@ void DiscManager::setFourDrives(bool enabled)
 
 void DiscManager::swap()
 {
+    if (gotekDrive_ == 0 || gotekDrive_ == 1)
+        return;
     emulator_->withMachine([](Cpc& cpc) { std::swap(cpc.fdc().drive(0).disc, cpc.fdc().drive(1).disc); });
     std::swap(current_[0].path, current_[1].path);
     std::swap(current_[0].readOnly, current_[1].readOnly);
@@ -200,4 +219,76 @@ DiscManager::Activity DiscManager::activity() const
             activity.cylinder[drive] = cpc.fdc().drive(drive).cylinder;
         return activity;
     });
+}
+
+void DiscManager::setGotek(int drive)
+{
+    if (drive == gotekDrive_)
+        return;
+    gotekDrive_ = drive;
+    if (drive >= 0) {
+        current_[drive].path.clear();
+        current_[drive].readOnly = false;
+    }
+    const std::string key = gotekKey_.toStdString();
+    emulator_->withMachine([&](Cpc& cpc) {
+        cpc.fitGotek(drive);
+        if (cpc.gotek() && !key.empty())
+            cpc.gotek()->insertKey(key);
+    });
+    emit gotekChanged();
+    emit changed();
+}
+
+QString DiscManager::setGotekKey(const QString& folder)
+{
+    std::string error;
+    const bool ok = emulator_->withMachine([&](Cpc& cpc) {
+        if (!cpc.gotek())
+            return true;
+        if (folder.isEmpty()) {
+            cpc.gotek()->removeKey();
+            return true;
+        }
+        return cpc.gotek()->insertKey(folder.toStdString(), &error);
+    });
+    if (!ok)
+        return tr("The Gotek cannot use %1 as its USB key: %2").arg(folder, QString::fromStdString(error));
+    gotekKey_ = folder;
+    emit gotekChanged();
+    emit changed();
+    return {};
+}
+
+DiscManager::GotekState DiscManager::gotekState() const
+{
+    return emulator_->withMachine([](Cpc& cpc) {
+        GotekState state;
+        if (const tuxape::Gotek* gotek = cpc.gotek()) {
+            state.drive = gotek->drive();
+            state.keyIn = gotek->keyPresent();
+            state.digits = QString::fromStdString(gotek->display());
+            state.image = QString::fromStdString(gotek->imageName());
+            state.slot = gotek->slot();
+            state.slotCount = gotek->slotCount();
+            state.directAccess = gotek->directAccess();
+        }
+        return state;
+    });
+}
+
+void DiscManager::pressGotek(int buttons)
+{
+    emulator_->withMachine([buttons](Cpc& cpc) {
+        tuxape::Gotek* gotek = cpc.gotek();
+        if (!gotek)
+            return;
+        if (buttons == 3)
+            gotek->pressBoth();
+        else if (buttons == 1)
+            gotek->pressLeft();
+        else if (buttons == 2)
+            gotek->pressRight();
+    });
+    emit changed();
 }

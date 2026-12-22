@@ -1496,6 +1496,14 @@
         <source>Cannot write %1: %2</source>
         <translation>Impossible d&apos;écrire %1 : %2</translation>
     </message>
+    <message>
+        <source>Cannot write the image back to the Gotek&apos;s key.</source>
+        <translation>Impossible de réécrire l&apos;image sur la clé du Gotek.</translation>
+    </message>
+    <message>
+        <source>The Gotek cannot use %1 as its USB key: %2</source>
+        <translation>Le Gotek ne peut pas prendre %1 comme clé USB : %2</translation>
+    </message>
 </context>
 <context>
     <name>Dmp2000Dialog</name>
@@ -1659,6 +1667,18 @@
         <translation>Fichier disque</translation>
     </message>
     <message>
+        <source>&amp;Gotek (HxC)</source>
+        <translation>&amp;Gotek (HxC)</translation>
+    </message>
+    <message>
+        <source>USB &amp;Key...</source>
+        <translation>&amp;Clé USB...</translation>
+    </message>
+    <message>
+        <source>The folder that stands for the Gotek&apos;s USB key: its disc images (HFE or DSK), and with the HxC Manager AUTOBOOT.HFE and HXCSDFE.CFG</source>
+        <translation>Le dossier qui tient lieu de clé USB du Gotek : ses images de disquettes (HFE ou DSK) et, avec le HxC Manager, AUTOBOOT.HFE et HXCSDFE.CFG</translation>
+    </message>
+    <message>
         <source>&amp;Open</source>
         <translation>&amp;Ouvrir</translation>
     </message>
@@ -1707,6 +1727,10 @@
         <translation>&amp;Échanger</translation>
     </message>
     <message>
+        <source>The Gotek serves no image: choose its USB key, or an image with its buttons</source>
+        <translation>Le Gotek ne sert aucune image : choisissez sa clé USB, ou une image avec ses boutons</translation>
+    </message>
+    <message>
         <source>No disk selected for drive</source>
         <translation>Aucune disquette choisie pour ce lecteur</translation>
     </message>
@@ -1717,6 +1741,30 @@
     <message>
         <source>Read only</source>
         <translation>Lecture seule</translation>
+    </message>
+    <message>
+        <source>USB key: %1</source>
+        <translation>Clé USB : %1</translation>
+    </message>
+    <message>
+        <source>No USB key in the Gotek</source>
+        <translation>Pas de clé USB dans le Gotek</translation>
+    </message>
+    <message>
+        <source>No key</source>
+        <translation>Pas de clé</translation>
+    </message>
+    <message>
+        <source>Direct access: a program on the CPC is reading the key (track 255)</source>
+        <translation>Accès direct : un programme du CPC lit la clé (piste 255)</translation>
+    </message>
+    <message>
+        <source>Slot %1 of %2: no image</source>
+        <translation>Slot %1 sur %2 : pas d&apos;image</translation>
+    </message>
+    <message>
+        <source>Slot %1 of %2: %3</source>
+        <translation>Slot %1 sur %2 : %3</translation>
     </message>
 </context>
 <context>
@@ -2139,6 +2187,21 @@
     <message>
         <source>Format:</source>
         <translation>Format :</translation>
+    </message>
+</context>
+<context>
+    <name>GotekPanel</name>
+    <message>
+        <source>Gotek: the left button (the image before)</source>
+        <translation>Gotek : le bouton de gauche (l&apos;image d&apos;avant)</translation>
+    </message>
+    <message>
+        <source>Gotek: the right button (the next image)</source>
+        <translation>Gotek : le bouton de droite (l&apos;image suivante)</translation>
+    </message>
+    <message>
+        <source>Gotek: both buttons at once (slot 0)</source>
+        <translation>Gotek : les deux boutons à la fois (slot 0)</translation>
     </message>
 </context>
 <context>
@@ -3144,6 +3207,10 @@ qui est introuvable. La session est rejouée sans, et peut se dérouler autremen
         <translation>  Enregistrement</translation>
     </message>
     <message>
+        <source>Drive %1: is a 3&quot; drive again, the Gotek is out</source>
+        <translation>Le lecteur %1: redevient un lecteur 3&quot;, le Gotek est retiré</translation>
+    </message>
+    <message>
         <source>The disc in drive %1: has been changed.
 
 Save the changes to %2?</source>
@@ -3226,8 +3293,32 @@ Enregistrer les modifications dans %2 ?</translation>
         <translation>Le formatage effacera tout ce qui est sur la disquette du lecteur %1:.</translation>
     </message>
     <message>
+        <source>The Gotek&apos;s USB Key: a Folder</source>
+        <translation>La clé USB du Gotek : un dossier</translation>
+    </message>
+    <message>
         <source>No disc</source>
         <translation>Pas de disquette</translation>
+    </message>
+    <message>
+        <source>Gotek %1:</source>
+        <translation>Gotek %1:</translation>
+    </message>
+    <message>
+        <source>Gotek in drive %1: no USB key (Drive Setup, F2)</source>
+        <translation>Gotek en lecteur %1: pas de clé USB (Réglage des lecteurs, F2)</translation>
+    </message>
+    <message>
+        <source>Gotek in drive %1: a program is reading its USB key</source>
+        <translation>Gotek en lecteur %1: un programme lit sa clé USB</translation>
+    </message>
+    <message>
+        <source>Gotek in drive %1: slot %2 of %3, %4</source>
+        <translation>Gotek en lecteur %1: slot %2 sur %3, %4</translation>
+    </message>
+    <message>
+        <source>no image</source>
+        <translation>pas d&apos;image</translation>
     </message>
 </context>
 <context>
@@ -4992,6 +5083,13 @@ Va dans : %5</translation>
     <message>
         <source>%1 is installed but cannot be used: %2.</source>
         <translation>%1 est installé mais inutilisable : %2.</translation>
+    </message>
+</context>
+<context>
+    <name>SevenSegments</name>
+    <message>
+        <source>Gotek display</source>
+        <translation>Afficheur du Gotek</translation>
     </message>
 </context>
 <context>

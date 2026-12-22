@@ -43,6 +43,7 @@
 #include "discdialogs.h"
 #include "disceditordialog.h"
 #include "discmanager.h"
+#include "gotekpanel.h"
 #include "emulator.h"
 #include "icons.h"
 #include "language.h"
@@ -373,6 +374,14 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent)
             [this] { pasteAction_->setEnabled(!QApplication::clipboard()->text().isEmpty()); });
     connect(discs_, &DiscManager::changed, this, &MainWindow::updateDiscActions);
     updateDiscActions();
+    // Where the Gotek is and its key are kept at once.
+    connect(discs_, &DiscManager::gotekChanged, this, [this] {
+        settings_.gotekDrive = discs_->gotekDrive();
+        settings_.gotekKey = discs_->gotekKey();
+        if (!settings_.save())
+            report(tr("Cannot save the settings to %1.").arg(QDir::toNativeSeparators(Settings::file())));
+        updateGotek();
+    });
 
     auto* lights = new QTimer(this);
     connect(lights, &QTimer::timeout, this, &MainWindow::updateDriveLights);
@@ -933,6 +942,25 @@ void MainWindow::createControlPanel()
     // Drive activity lights.
     QFont small = font();
     small.setPointSizeF(small.pointSizeF() * 0.8);
+    // A Gotek's front, its drive named above it.
+    gotekBox_ = new QWidget(controlPanel_);
+    gotekBox_->setObjectName("gotekFront");
+    auto* gotekColumn = new QVBoxLayout(gotekBox_);
+    gotekColumn->setContentsMargins(4, 0, 4, 0);
+    gotekColumn->setSpacing(0);
+    gotekLabel_ = new QLabel(gotekBox_);
+    gotekLabel_->setFont(small);
+    gotekLabel_->setAlignment(Qt::AlignHCenter);
+    gotekPanel_ = new GotekPanel(gotekBox_);
+    connect(gotekPanel_, &GotekPanel::pressed, this, [this](int buttons) {
+        discs_->pressGotek(buttons);
+        updateGotek();
+        screen_->setFocus();
+    });
+    gotekColumn->addWidget(gotekLabel_);
+    gotekColumn->addWidget(gotekPanel_, 0, Qt::AlignHCenter);
+    gotekBox_->setVisible(false);
+    row->addWidget(gotekBox_);
     for (int drive = 0; drive < DiscManager::kDrives; ++drive) {
         driveLedBox_[drive] = new QWidget(controlPanel_);
         driveLedBox_[drive]->setVisible(drive < 2);
@@ -1359,6 +1387,17 @@ void MainWindow::applySettings(const Settings& settings)
             driveMenu_[drive]->menuAction()->setVisible(discs_->fourDrives());
             driveLedBox_[drive]->setVisible(discs_->fourDrives());
         }
+    }
+    // The Gotek as the settings have it, its key with it.
+    if (discs_->gotekDrive() != settings.gotekDrive || discs_->gotekKey() != settings.gotekKey) {
+        const QString key = settings.gotekKey;
+        const int drive = settings.gotekDrive;
+        if (drive >= 0 && drive < discs_->drives())
+            discs_->setGotek(drive);
+        else
+            discs_->setGotek(-1);
+        if (discs_->gotekDrive() >= 0 && !key.isEmpty() && QFileInfo(key).isDir())
+            report(discs_->setGotekKey(key));
     }
     emulator_->setSpeedPercent(settings.speedPercent);
     emulator_->setTurbo(settings.turbo);
@@ -2206,8 +2245,11 @@ void MainWindow::report(const QString& error)
 
 bool MainWindow::insertDiscFile(int drive, const QString& path)
 {
+    const bool gotek = discs_->gotekDrive() == drive;
     const QString error = discs_->insert(drive, path);
     report(error);
+    if (error.isEmpty() && gotek)
+        screen_->showNote(tr("Drive %1: is a 3\" drive again, the Gotek is out").arg(driveLetter(drive)));
     if (error.isEmpty()) {
         discFolder_ = QFileInfo(path).absolutePath();
         lastProgram_ = path;
@@ -2506,6 +2548,26 @@ void MainWindow::formatDisc(int drive)
     screen_->setFocus();
 }
 
+void MainWindow::useGotek(int drive)
+{
+    if (discs_->gotekDrive() == drive || !saveBeforeLeaving(drive))
+        return;
+    discs_->setGotek(drive);
+    // Its key: the one it had, if the folder is still there; else one to
+    // choose.
+    if (discs_->gotekKey().isEmpty() || !QFileInfo(discs_->gotekKey()).isDir())
+        chooseGotekKey();
+}
+
+void MainWindow::chooseGotekKey()
+{
+    const QString start = discs_->gotekKey().isEmpty() ? userFolder() : discs_->gotekKey();
+    const QString folder = QFileDialog::getExistingDirectory(this, tr("The Gotek's USB Key: a Folder"), start);
+    if (!folder.isEmpty())
+        report(discs_->setGotekKey(folder));
+    updateGotek();
+}
+
 void MainWindow::removeDisc(int drive)
 {
     if (saveBeforeLeaving(drive))
@@ -2530,6 +2592,9 @@ void MainWindow::driveSetup()
     connect(&dialog, &DriveSetupDialog::flipRequested, this, &MainWindow::flipDisc);
     connect(&dialog, &DriveSetupDialog::editRequested, this, &MainWindow::editDisc);
     connect(&dialog, &DriveSetupDialog::swapRequested, this, &MainWindow::swapDiscs);
+    connect(&dialog, &DriveSetupDialog::gotekRequested, this, &MainWindow::useGotek);
+    connect(&dialog, &DriveSetupDialog::gotekKeyRequested, this, &MainWindow::chooseGotekKey);
+    connect(&dialog, &DriveSetupDialog::gotekPressed, this, [this](int buttons) { discs_->pressGotek(buttons); });
     dialog.exec();
     screen_->setFocus();
 }
@@ -2545,8 +2610,33 @@ void MainWindow::updateDiscActions()
     }
 }
 
+void MainWindow::updateGotek()
+{
+    const DiscManager::GotekState state = discs_->gotekState();
+    if (state == gotekShown_ && gotekBox_->isVisible() == (state.drive >= 0))
+        return;
+    gotekShown_ = state;
+    gotekBox_->setVisible(state.drive >= 0);
+    if (state.drive < 0)
+        return;
+    gotekLabel_->setText(tr("Gotek %1:").arg(driveLetter(state.drive)));
+    QString about;
+    if (!state.keyIn)
+        about = tr("Gotek in drive %1: no USB key (Drive Setup, F2)").arg(driveLetter(state.drive));
+    else if (state.directAccess)
+        about = tr("Gotek in drive %1: a program is reading its USB key").arg(driveLetter(state.drive));
+    else
+        about = tr("Gotek in drive %1: slot %2 of %3, %4")
+                    .arg(driveLetter(state.drive))
+                    .arg(state.slot)
+                    .arg(state.slotCount)
+                    .arg(state.image.isEmpty() ? tr("no image") : state.image);
+    gotekPanel_->setState(state.digits, about);
+}
+
 void MainWindow::updateDriveLights()
 {
+    updateGotek();
     const int lit = discs_->activity().activeDrive;
     if (lit == litDrive_)
         return;

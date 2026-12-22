@@ -99,6 +99,9 @@ void Settings::read(const tuxape::IniFile& ini)
     }
     fastDisc = ini.getBool(kDrives, "Fast Disc", fastDisc);
     fourDrives = ini.getBool(kDrives, "Four Drives Enabled", fourDrives);
+    gotekDrive = std::clamp(ini.getInt(kDrives, "Gotek Drive", gotekDrive), -1, 3);
+    if (ini.has(kDrives, "Gotek Key"))
+        gotekKey = QString::fromStdString(ini.get(kDrives, "Gotek Key"));
 
     // "Extended RAM" counts the choices of the Memory page from the top.
     machine.ram = static_cast<tuxape::RamExpansion>(
@@ -383,6 +386,8 @@ void Settings::write(tuxape::IniFile& ini, unsigned parts) const
     }
     // Not part of any profile: only the settings file itself has these.
     if (parts == AllParts) {
+        ini.setInt(kDrives, "Gotek Drive", gotekDrive);
+        ini.set(kDrives, "Gotek Key", gotekKey.toStdString());
         ini.setBool("Screenshots", "Half Size", screenshotHalfSize);
         ini.setBool("Screenshots", "Half Height", screenshotHalfHeight);
         ini.set("Screenshots", "Path", screenshotFolder.toStdString());

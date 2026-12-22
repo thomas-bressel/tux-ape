@@ -170,6 +170,11 @@ private:
     ScreenWidget* screen_ = nullptr;
     QWidget* controlPanel_ = nullptr;
     QLabel* statusLabel_ = nullptr;
+    // A Gotek's front, with the drive lights when there is one.
+    QWidget* gotekBox_ = nullptr;
+    QLabel* gotekLabel_ = nullptr;
+    class GotekPanel* gotekPanel_ = nullptr;
+    DiscManager::GotekState gotekShown_;
     QFrame* driveLed_[DiscManager::kDrives] = {};
     QWidget* driveLedBox_[DiscManager::kDrives] = {};  // a light with its letter
     QMenu* driveMenu_[DiscManager::kDrives] = {};
@@ -297,6 +302,10 @@ private:
     void flipDisc(int drive);
     void swapDiscs();
     void driveSetup();
+    // A Gotek in place of a drive, and the folder that is its USB key.
+    void useGotek(int drive);
+    void chooseGotekKey();
+    void updateGotek();
     // Deals with unsaved changes before a disc leaves its drive. Returns
     // false if the user chose to cancel.
     bool saveBeforeLeaving(int drive);

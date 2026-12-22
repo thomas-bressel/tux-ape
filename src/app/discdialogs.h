@@ -5,6 +5,7 @@
 #include "core/disc.h"
 
 class DiscManager;
+class GotekPanel;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -44,12 +45,22 @@ signals:
     void flipRequested(int drive);
     void editRequested(int drive);
     void swapRequested();
+    // A Gotek in place of the drive; its USB key to be chosen; its buttons
+    // pressed (1 left, 2 right, 3 both).
+    void gotekRequested(int drive);
+    void gotekKeyRequested();
+    void gotekPressed(int buttons);
 
 private:
     DiscManager* discs_;
     QTabBar* tabs_;
     QRadioButton* none_;
     QRadioButton* diskFile_;
+    QRadioButton* gotek_;
+    QWidget* gotekBox_;
+    QLabel* gotekKey_;
+    QLabel* gotekImage_;
+    GotekPanel* gotekPanel_;
     QLabel* description_;
     QCheckBox* singleSided_;
     QCheckBox* temporaryWrites_;
@@ -60,4 +71,5 @@ private:
 
     int drive() const;
     void refresh();
+    void refreshGotek();
 };

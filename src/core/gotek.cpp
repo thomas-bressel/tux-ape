@@ -63,9 +63,12 @@ Gotek::~Gotek()
 
 bool Gotek::insertKey(const std::filesystem::path& folder, std::string* error)
 {
-    removeKey();
-    if (!key_.open(folder, error))
+    // A folder that cannot be read leaves the key that was in.
+    UsbKey key;
+    if (!key.open(folder, error))
         return false;
+    removeKey();
+    key_ = std::move(key);
     powerOn();
     return true;
 }

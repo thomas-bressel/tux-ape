@@ -22,6 +22,8 @@ struct Settings {
     int crtcType = 0;             // 0 to 4, numbered as in WinAPE
     bool fastDisc = false;
     bool fourDrives = false;      // drives C: and D: as well
+    int gotekDrive = -1;          // a Gotek with HxC's firmware in place of drive 0 (A:) to 3, or -1
+    QString gotekKey;             // the folder that is its USB key
     int speedPercent = 100;       // 5 to 1000
     bool turbo = false;           // every instruction in a microsecond
     bool plusPpi = false;         // the PPI as a Plus has it, on any machine

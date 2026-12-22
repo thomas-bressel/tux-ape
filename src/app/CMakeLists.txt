@@ -31,6 +31,8 @@ add_library(tuxape_app STATIC
     discdialogs.cpp
     discdialogs.h
     discmanager.cpp
+    gotekpanel.cpp
+    gotekpanel.h
     discmanager.h
     drivesound.cpp
     drivesound.h

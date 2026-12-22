@@ -13,9 +13,11 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QTabBar>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "discmanager.h"
+#include "gotekpanel.h"
 
 FormatDialog::FormatDialog(QWidget* parent)
     : QDialog(parent)
@@ -73,6 +75,9 @@ DriveSetupDialog::DriveSetupDialog(DiscManager* discs, QWidget* parent)
     auto* floppyA = new QRadioButton(tr("Floppy A:"), page);
     auto* floppyB = new QRadioButton(tr("Floppy B:"), page);
     diskFile_ = new QRadioButton(tr("Disk File"), page);
+    // A Gotek with HxC's firmware and its USB key, in place of the drive.
+    gotek_ = new QRadioButton(tr("&Gotek (HxC)"), page);
+    gotek_->setObjectName("rGotek");
     // Real floppy drives are not supported.
     floppyA->setEnabled(false);
     floppyB->setEnabled(false);
@@ -81,7 +86,31 @@ DriveSetupDialog::DriveSetupDialog(DiscManager* discs, QWidget* parent)
     source->addWidget(floppyA);
     source->addWidget(floppyB);
     source->addWidget(diskFile_);
+    source->addWidget(gotek_);
     source->addStretch(1);
+
+    gotekBox_ = new QFrame(page);
+    gotekBox_->setObjectName("gotekBox");
+    auto* gotekLayout = new QVBoxLayout(gotekBox_);
+    gotekLayout->setContentsMargins(0, 4, 0, 4);
+    gotekKey_ = new QLabel(gotekBox_);
+    gotekKey_->setWordWrap(true);
+    gotekKey_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto* chooseKey = new QPushButton(tr("USB &Key..."), gotekBox_);
+    chooseKey->setObjectName("bGotekKey");
+    chooseKey->setToolTip(tr("The folder that stands for the Gotek's USB key: its disc images (HFE or DSK), "
+                             "and with the HxC Manager AUTOBOOT.HFE and HXCSDFE.CFG"));
+    auto* keyRow = new QHBoxLayout;
+    keyRow->addWidget(gotekKey_, 1);
+    keyRow->addWidget(chooseKey);
+    gotekPanel_ = new GotekPanel(gotekBox_);
+    gotekImage_ = new QLabel(gotekBox_);
+    gotekImage_->setWordWrap(true);
+    auto* panelRow = new QHBoxLayout;
+    panelRow->addWidget(gotekPanel_);
+    panelRow->addWidget(gotekImage_, 1);
+    gotekLayout->addLayout(keyRow);
+    gotekLayout->addLayout(panelRow);
 
     // The format only matters for real floppies, whose layout cannot be
     // detected.
@@ -124,6 +153,7 @@ DriveSetupDialog::DriveSetupDialog(DiscManager* discs, QWidget* parent)
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->addLayout(source);
     pageLayout->addLayout(formatRow);
+    pageLayout->addWidget(gotekBox_);
     pageLayout->addWidget(new QLabel(tr("Information:"), page));
     pageLayout->addWidget(description_, 1);
     pageLayout->addLayout(bottom);
@@ -167,6 +197,16 @@ DriveSetupDialog::DriveSetupDialog(DiscManager* discs, QWidget* parent)
         emit removeRequested(drive());
         refresh();  // the owner may have declined
     });
+    connect(gotek_, &QRadioButton::clicked, this, [this] {
+        emit gotekRequested(drive());
+        refresh();  // the owner may have declined
+    });
+    connect(chooseKey, &QPushButton::clicked, this, [this] { emit gotekKeyRequested(); });
+    connect(gotekPanel_, &GotekPanel::pressed, this, [this](int buttons) { emit gotekPressed(buttons); });
+    // What the Gotek shows changes as the machine uses it.
+    auto* watch = new QTimer(this);
+    connect(watch, &QTimer::timeout, this, &DriveSetupDialog::refreshGotek);
+    watch->start(200);
     connect(flip_, &QPushButton::clicked, this, [this] { emit flipRequested(drive()); });
     connect(edit_, &QPushButton::clicked, this, [this] { emit editRequested(drive()); });
     connect(swap, &QPushButton::clicked, this, &DriveSetupDialog::swapRequested);
@@ -184,12 +224,29 @@ int DriveSetupDialog::drive() const
 void DriveSetupDialog::refresh()
 {
     const DiscManager::Info info = discs_->info(drive());
-    none_->setChecked(!info.present);
-    diskFile_->setChecked(info.present);
-    diskFile_->setEnabled(info.present);
+    const bool gotek = discs_->gotekDrive() == drive();
+    // The three choose by hand, the radio buttons being shown as the drive
+    // is, not as they were clicked.
+    none_->setAutoExclusive(false);
+    diskFile_->setAutoExclusive(false);
+    gotek_->setAutoExclusive(false);
+    none_->setChecked(!gotek && !info.present);
+    diskFile_->setChecked(!gotek && info.present);
+    gotek_->setChecked(gotek);
+    none_->setAutoExclusive(true);
+    diskFile_->setAutoExclusive(true);
+    gotek_->setAutoExclusive(true);
+    diskFile_->setEnabled(!gotek && info.present);
     singleSided_->setChecked(singleSidedChoice_[drive()]);
-    edit_->setEnabled(info.present);
+    edit_->setEnabled(info.present && !gotek);
+    flip_->setEnabled(!gotek);
+    gotekBox_->setVisible(gotek);
+    refreshGotek();
 
+    if (gotek && !info.present) {
+        description_->setText(tr("The Gotek serves no image: choose its USB key, or an image with its buttons"));
+        return;
+    }
     if (!info.present) {
         description_->setText(tr("No disk selected for drive"));
         return;
@@ -199,6 +256,27 @@ void DriveSetupDialog::refresh()
     if (info.readOnly)
         text += QLatin1Char('\n') + tr("Read only");
     description_->setText(text);
+}
+
+void DriveSetupDialog::refreshGotek()
+{
+    if (discs_->gotekDrive() != drive())
+        return;
+    const DiscManager::GotekState state = discs_->gotekState();
+    const QString key = discs_->gotekKey();
+    gotekKey_->setText(state.keyIn ? tr("USB key: %1").arg(QDir::toNativeSeparators(key))
+                                   : tr("No USB key in the Gotek"));
+    QString image;
+    if (!state.keyIn)
+        image = tr("No key");
+    else if (state.directAccess)
+        image = tr("Direct access: a program on the CPC is reading the key (track 255)");
+    else if (state.image.isEmpty())
+        image = tr("Slot %1 of %2: no image").arg(state.slot).arg(state.slotCount);
+    else
+        image = tr("Slot %1 of %2: %3").arg(state.slot).arg(state.slotCount).arg(state.image);
+    gotekImage_->setText(image);
+    gotekPanel_->setState(state.digits, image);
 }
 
 void DriveSetupDialog::accept()
