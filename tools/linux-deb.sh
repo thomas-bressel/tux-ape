@@ -70,6 +70,12 @@ find "$pkg/opt/tuxape" -type f -exec sh -c 'head -c 4 "$1" | grep -q "ELF" && ch
 glibc=$(find "$pkg/opt/tuxape" -type f \( -name tuxape -o -name "*.so*" \) -exec readelf -V --wide {} + 2>/dev/null \
             | grep -o "GLIBC_[0-9][0-9.]*" | sed 's/GLIBC_//' | sort -V | tail -1)
 [ -n "$glibc" ] || glibc=2.35
+# Debian 12's Qt (the ARM64 build) calls OpenGL through libglvnd's
+# libOpenGL, which goes with the system's drivers, not in the package.
+needed=$(find "$pkg/opt/tuxape" -type f \( -name tuxape -o -name "*.so*" \) -exec readelf -d {} + 2>/dev/null \
+            | grep "(NEEDED)" || true)
+opengl=
+case $needed in *"[libOpenGL.so.0]"*) opengl=" libopengl0," ;; esac
 
 # 24.04 renamed some of them (t64): either name will do.
 mkdir -p "$pkg/DEBIAN"
@@ -82,7 +88,7 @@ Maintainer: Thomas Bressel
 Installed-Size: $size
 Section: games
 Priority: optional
-Depends: libc6 (>= $glibc), libstdc++6, libgcc-s1, libgl1, libegl1, libfontconfig1, libfreetype6,
+Depends: libc6 (>= $glibc), libstdc++6, libgcc-s1, libgl1,$opengl libegl1, libfontconfig1, libfreetype6,
  libdbus-1-3, libglib2.0-0t64 | libglib2.0-0, libx11-6, libx11-xcb1, libxcb1, libxcb-glx0,
  libxcb-randr0, libxcb-render0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxkbcommon0,
  libwayland-client0, libwayland-cursor0, libwayland-egl1, libpng16-16t64 | libpng16-16, zlib1g,

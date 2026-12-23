@@ -44,7 +44,15 @@ endfunction()
 
 # ---- The program and Qt ----
 file(COPY_FILE "${PROGRAM}" "${OUT}/tuxape")
-file(RPATH_SET FILE "${OUT}/tuxape" NEW_RPATH "\$ORIGIN/qt/lib")
+if(SYSTEM_QT)
+    # Built with the system's Qt, the program has no RPATH that CMake can
+    # rewrite, nor have the libraries and plugins taken with it: patchelf
+    # gives them one (below).
+    find_program(PATCHELF patchelf REQUIRED)
+    run("${PATCHELF}" --set-rpath "\$ORIGIN/qt/lib" "${OUT}/tuxape")
+else()
+    file(RPATH_SET FILE "${OUT}/tuxape" NEW_RPATH "\$ORIGIN/qt/lib")
+endif()
 if(STRIP)
     run("${STRIP}" "${OUT}/tuxape")
 endif()
@@ -83,7 +91,7 @@ set(wanted "${QT}/lib/" "libxcb-cursor.so" "libxcb-icccm.so" "libxcb-image.so" "
            "libxcb-render-util.so" "libxcb-util.so" "libxcb-shape.so" "libxcb-xkb.so" "libxkbcommon-x11.so"
            "libxkbcommon.so")
 if(SYSTEM_QT)
-    list(APPEND wanted "libQt6" "libicu" "libdouble-conversion" "libb2" "libpcre2-16" "libmd4c")
+    list(APPEND wanted "libQt6" "libicu" "libdouble-conversion" "libb2" "libgomp" "libpcre2-16" "libmd4c" "libjpeg")
 endif()
 file(MAKE_DIRECTORY "${OUT}/qt/lib")
 foreach(file "${OUT}/tuxape" ${plugins})
@@ -108,6 +116,18 @@ foreach(file "${OUT}/tuxape" ${plugins})
         endif()
     endforeach()
 endforeach()
+
+# The official Qt's libraries find each other beside them ($ORIGIN) and
+# its plugins find them two folders up; the system's are given the same.
+if(SYSTEM_QT)
+    file(GLOB libraries "${OUT}/qt/lib/*")
+    foreach(library ${libraries})
+        run("${PATCHELF}" --set-rpath "\$ORIGIN" "${library}")
+    endforeach()
+    foreach(plugin ${plugins})
+        run("${PATCHELF}" --set-rpath "\$ORIGIN/../../lib" "${plugin}")
+    endforeach()
+endif()
 
 # Qt's licence, the LGPL version 3, and the GPL it is written against.
 foreach(licence LGPL-3 GPL-3)

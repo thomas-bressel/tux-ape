@@ -446,7 +446,7 @@ void BreakpointsDialog::showAdd()
     const auto showPort = [&] {
         bool a = false, b = false;
         QString digits = port->text().leftJustified(4, '0');
-        digits.replace('X', '0', Qt::CaseInsensitive);
+        digits.replace(QLatin1Char('X'), QLatin1Char('0'), Qt::CaseInsensitive);
         const unsigned p = digits.toUInt(&a, 16), m = mask->text().toUInt(&b, 16);
         shown->setText(a && b ? tr("Port AND %1 = %2").arg(hex4(m), hex4(p & m)) : QString());
     };
@@ -466,7 +466,7 @@ void BreakpointsDialog::showAdd()
     };
     connect(type, &QComboBox::currentIndexChanged, &box, deviceChosen);
     connect(port, &QLineEdit::textEdited, &box, [&](const QString& text) {
-        if (text.contains('X', Qt::CaseInsensitive)) {
+        if (text.contains(QLatin1Char('X'), Qt::CaseInsensitive)) {
             QString digits;
             for (const QChar c : text)
                 digits += c.toUpper() == 'X' ? '0' : 'F';
@@ -488,7 +488,7 @@ void BreakpointsDialog::showAdd()
             added = number && a && b && addMemoryBreak(at, static_cast<int>(length), onWrite->isChecked(), condition->text(), passes);
         } else {
             QString digits = port->text().leftJustified(4, '0');
-            digits.replace('X', '0', Qt::CaseInsensitive);
+            digits.replace(QLatin1Char('X'), QLatin1Char('0'), Qt::CaseInsensitive);
             const unsigned p = digits.toUInt(&a, 16), m = mask->text().toUInt(&b, 16);
             added = number && a && b
                 && addIoBreak(type->currentIndex(), condition->text(), passes, p, m, input->isChecked(), output->isChecked());

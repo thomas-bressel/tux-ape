@@ -102,6 +102,15 @@ function(tuxape_add_plugin_translations target id translations translate_targets
     list(FILTER plurals INCLUDE REGEX "/${id}_en\\.ts$")
     set(languages ${ts_files})
     list(FILTER languages EXCLUDE REGEX "/${id}_en\\.ts$")
+    if(Qt6_VERSION VERSION_LESS 6.7)
+        # Before 6.7 (Debian 12's Qt 6.4, which the Raspberry Pi's build is
+        # made with) the commands take a target. The translations are only
+        # made there: they are brought up to date with a later Qt.
+        add_custom_target(${id}_update_translations)
+        qt_add_lrelease(${target}
+            TS_FILES ${ts_files}
+            QM_FILES_OUTPUT_VARIABLE qm_files)
+    else()
     if(languages)
         qt_add_lupdate(
             TS_FILES ${languages}
@@ -122,6 +131,7 @@ function(tuxape_add_plugin_translations target id translations translate_targets
     qt_add_lrelease(
         TS_FILES ${ts_files}
         QM_FILES_OUTPUT_VARIABLE qm_files)
+    endif()
     qt_add_resources(${target} ${id}_translations
         PREFIX "/i18n/${id}"
         BASE "${CMAKE_CURRENT_BINARY_DIR}"

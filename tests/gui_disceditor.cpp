@@ -190,16 +190,23 @@ int main(int argc, char* argv[])
     // A disc from a file that cannot be written: looked at, not changed.
     window.discs()->save(0);
     QFile::setPermissions(folder.filePath("work.dsk"), QFile::ReadOwner);
+    // Root writes to it all the same (GitHub's Debian container runs as root):
+    // the refusals are checked where the file is really kept from writing.
+    QFile probe(folder.filePath("work.dsk"));
+    const bool locked = !probe.open(QIODevice::WriteOnly | QIODevice::Append);
+    probe.close();
     CHECK(window.insertDiscFile(0, folder.filePath("work.dsk")));
     {
         DiscEditorDialog editor(&emulator, 0);
         CHECK(editor.listedFiles() == (QStringList{"SEADME.TXT", "CODE.BIN"}));
         QString error;
-        CHECK(!editor.addFile(textPath, &error));
-        CHECK(error == "The disc cannot be written to.");
-        CHECK(!editor.deleteFile("CODE.BIN"));
-        CHECK(!editor.findChild<QPushButton*>("bAdd")->isEnabled());
-        CHECK(!editor.findChild<QPushButton*>("bDelete")->isEnabled());
+        if (locked) {
+            CHECK(!editor.addFile(textPath, &error));
+            CHECK(error == "The disc cannot be written to.");
+            CHECK(!editor.deleteFile("CODE.BIN"));
+            CHECK(!editor.findChild<QPushButton*>("bAdd")->isEnabled());
+            CHECK(!editor.findChild<QPushButton*>("bDelete")->isEnabled());
+        }
         CHECK(editor.findChild<QPushButton*>("bExtract")->isEnabled());
         CHECK(editor.extractFile("SEADME.TXT", folder.filePath("again.txt"), &error));
         CHECK(readHost(folder.filePath("again.txt")) == text);
