@@ -66,7 +66,10 @@ int main(int argc, char** argv)
     Settings::setFile(folder.filePath("TuxAPE.ini"));
 
     Emulator emulator;
-    emulator.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true);
+    if (!emulator.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true).isEmpty()) {
+        std::printf("ROM images not found; skipping\n");
+        return 77;
+    }
     // AMSDOS starts, and gives its SPECIFY; a blank disc in drive A.
     emulator.withMachine([](tuxape::Cpc& cpc) {
         for (int f = 0; f < 150; ++f)

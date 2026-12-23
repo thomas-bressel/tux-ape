@@ -358,7 +358,10 @@ int main(int argc, char* argv[])
 
     // The machine itself: told by the screen, it runs a frame to each
     // telling; not told, it keeps its own time of fifty frames a second.
-    {
+    // (Without the ROM images the CRTC is never set up: no frames to count.)
+    if (Emulator probe; !probe.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true).isEmpty()) {
+        std::printf("ROM images not found: the machine's pace is not measured\n");
+    } else {
         Emulator machine;
         machine.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true);
         machine.start();

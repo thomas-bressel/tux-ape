@@ -67,7 +67,7 @@ int main(int argc, char* argv[])
     const QString prefix = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
 
     Emulator emulator;
-    emulator.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true);
+    const bool roms = emulator.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true).isEmpty();
     MainWindow window(&emulator);
     window.show();
     emulator.setSpeedPercent(1000);
@@ -604,7 +604,9 @@ int main(int argc, char* argv[])
         CHECK(cart.open(QIODevice::WriteOnly) && cart.write(image) == image.size());
         cart.close();
         CHECK(!window.insertDandanatorFile(folder.filePath("none.des")).isEmpty());
-        CHECK(window.insertDandanatorFile(path).isEmpty());
+        // Put in, it says what is missing: without the ROM images, they.
+        const QString inserted = window.insertDandanatorFile(path);
+        CHECK(inserted.isEmpty() || !roms);
         CHECK(emulator.machine().hasCard(tuxape::Card::Dandanator));
         CHECK(emulator.machine().dandanatorFile == QDir::toNativeSeparators(path).toStdString());
         emulator.withMachine([](tuxape::Cpc& cpc) {
