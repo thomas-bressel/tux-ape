@@ -1,8 +1,9 @@
-# TuxAPE built, tested and packed for Linux: x64 and ARM64 (Raspberry Pi 4
-# and 5), built on Ubuntu 24.04, which runs on 24.04 and later (Debian 13,
-# Raspberry Pi OS 13). Each build leaves its archive as an artifact, made
-# by tools/package.cmake: the program, Qt, and the folders beside it,
-# without ROMs.
+# TuxAPE built, tested and packed for Linux: x64 on Ubuntu 24.04, as a
+# check (the x64 archive given out is made by tools/linux-release.sh), and
+# ARM64 (Raspberry Pi 4, 400, 5, 500) in Debian 12, with Debian's Qt 6.4: it
+# runs where Raspberry Pi OS 12 does (glibc 2.36) and later. Each build
+# leaves its archive as an artifact, made by tools/package.cmake: the
+# program, Qt, and the folders beside it, without ROMs.
 name: Build
 
 on:
@@ -22,10 +23,6 @@ jobs:
             runner: ubuntu-24.04
             qt-host: linux
             qt-arch: linux_gcc_64
-          - name: linux-arm64
-            runner: ubuntu-24.04-arm
-            qt-host: linux_arm64
-            qt-arch: linux_gcc_arm64
 
     steps:
       - uses: actions/checkout@v5
@@ -88,4 +85,68 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TuxAPE-${{ matrix.name }}
+          path: ${{ env.ARCHIVE }}
+
+  linux-arm64:
+    name: linux-arm64
+    runs-on: ubuntu-24.04-arm
+    # Raspberry Pi OS 12's base: what is built here runs there and on
+    # every later system. Qt is Debian's, 6.4, carried in the archive with
+    # what it uses (tools/package.cmake, SYSTEM_QT).
+    container: debian:12
+
+    steps:
+      - name: Tools and libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake ninja-build pkg-config \
+              file fonts-dejavu-core qt6-base-dev qt6-base-dev-tools libqt6opengl6-dev qt6-tools-dev \
+              qt6-tools-dev-tools qt6-l10n-tools qt6-wayland libgl-dev libegl-dev libxkbcommon-dev \
+              libxkbcommon-x11-0 libxcb-cursor0 zlib1g-dev libpipewire-0.3-dev libpulse-dev libasound2-dev \
+              libudev-dev
+
+      - uses: actions/checkout@v5
+
+      - name: SDL2
+        run: tools/build-sdl2.sh "$RUNNER_TEMP/sdl2"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTUXAPE_UPDATE_DIST=OFF \
+                -DSDL2_DIR="$RUNNER_TEMP/sdl2/lib/cmake/SDL2" 2>&1 | tee configure.log; exit ${PIPESTATUS[0]}
+        shell: bash
+
+      - name: Build
+        run: cmake --build build --parallel 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+        shell: bash
+
+      - name: Test
+        working-directory: build
+        run: ctest --output-on-failure --timeout 600 --parallel 4 2>&1 | tee ../test.log; exit ${PIPESTATUS[0]}
+        shell: bash
+
+      - name: Pack
+        shell: bash
+        run: |
+          version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)
+          folder=tuxape-$version-linux-arm64
+          cmake -DPROGRAM=build/src/app/tuxape -DQT=/usr/lib/aarch64-linux-gnu/qt6 -DSYSTEM_QT=ON \
+                -DROOT="$GITHUB_WORKSPACE" -DOUT="$GITHUB_WORKSPACE/$folder" -DSTRIP=strip -P tools/package.cmake
+          tar --owner=0 --group=0 --numeric-owner -czf "$folder.tar.gz" "$folder"
+          echo "ARCHIVE=$folder.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Report
+        if: failure()
+        shell: bash
+        run: |
+          for log in configure.log build.log test.log; do
+            [ -f "$log" ] || continue
+            { grep -E -i "error|failed|fatal|\*\*\*|not found|undefined" "$log" || true; } \
+                | { grep -v -i -E "warning|\*\*\*Skipped|Not Run" || true; } | head -40 | \
+              while IFS= read -r line; do echo "::error title=$log::${line:0:900}"; done
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TuxAPE-linux-arm64
           path: ${{ env.ARCHIVE }}

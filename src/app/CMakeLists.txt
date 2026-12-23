@@ -119,6 +119,14 @@ set(TUXAPE_LANGUAGES_TS ${TUXAPE_TS_FILES})
 list(FILTER TUXAPE_LANGUAGES_TS EXCLUDE REGEX "/tuxape_en\\.ts$")
 get_target_property(TUXAPE_APP_SOURCES tuxape_app SOURCES)
 list(FILTER TUXAPE_APP_SOURCES INCLUDE REGEX "\\.(cpp|h)$")
+if(Qt6_VERSION VERSION_LESS 6.7)
+    # Before 6.7 (Debian 12's Qt 6.4, which the Raspberry Pi's build is
+    # made with) the commands take a target. The translations are only
+    # made there: they are brought up to date with a later Qt.
+    qt_add_lrelease(tuxape_app
+        TS_FILES ${TUXAPE_TS_FILES}
+        QM_FILES_OUTPUT_VARIABLE TUXAPE_QM_FILES)
+else()
 qt_add_lupdate(
     TS_FILES ${TUXAPE_LANGUAGES_TS}
     SOURCES ${TUXAPE_APP_SOURCES} main.cpp
@@ -135,6 +143,7 @@ endif()
 qt_add_lrelease(
     TS_FILES ${TUXAPE_TS_FILES}
     QM_FILES_OUTPUT_VARIABLE TUXAPE_QM_FILES)
+endif()
 qt_add_resources(tuxape_app tuxape_translations
     PREFIX /i18n
     BASE ${CMAKE_CURRENT_BINARY_DIR}

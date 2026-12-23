@@ -7,7 +7,13 @@
 #
 #   cmake -DPROGRAM=<the built tuxape>
 #         -DQT=<Qt's folder, with bin/ lib/ plugins/> -DROOT=<the sources>
-#         -DOUT=<the folder to make> [-DSTRIP=strip] -P tools/package.cmake
+#         -DOUT=<the folder to make> [-DSTRIP=strip] [-DSYSTEM_QT=ON]
+#         -P tools/package.cmake
+#
+# With SYSTEM_QT, Qt is the system's (Debian 12's, for the Raspberry Pi's
+# build): QT is its folder of plugins (/usr/lib/aarch64-linux-gnu/qt6), and
+# its libraries are taken where they are, with those of the system they
+# use that a desktop may lack, so that the folder still needs nothing.
 #
 #   tuxape, and qt/ with Qt in its own layout: lib/, plugins/,
 #   translations/; qt.conf beside the program says so
@@ -59,6 +65,9 @@ foreach(platform vnc linuxfb vkkhrdisplay eglfs minimal minimalegl)
 endforeach()
 file(WRITE "${OUT}/qt.conf" "[Paths]\nPrefix = qt\nLibraries = lib\nPlugins = plugins\nTranslations = translations\n")
 file(GLOB translations "${QT}/translations/qtbase_*.qm")
+if(NOT translations AND SYSTEM_QT)
+    file(GLOB translations "/usr/share/qt6/translations/qtbase_*.qm")
+endif()
 if(translations)
     file(COPY ${translations} DESTINATION "${OUT}/qt/translations")
 endif()
@@ -73,6 +82,9 @@ file(GLOB_RECURSE plugins "${OUT}/qt/plugins/*.so")
 set(wanted "${QT}/lib/" "libxcb-cursor.so" "libxcb-icccm.so" "libxcb-image.so" "libxcb-keysyms.so"
            "libxcb-render-util.so" "libxcb-util.so" "libxcb-shape.so" "libxcb-xkb.so" "libxkbcommon-x11.so"
            "libxkbcommon.so")
+if(SYSTEM_QT)
+    list(APPEND wanted "libQt6" "libicu" "libdouble-conversion" "libb2" "libpcre2-16" "libmd4c")
+endif()
 file(MAKE_DIRECTORY "${OUT}/qt/lib")
 foreach(file "${OUT}/tuxape" ${plugins})
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "LD_LIBRARY_PATH=${QT}/lib" ldd "${file}" OUTPUT_VARIABLE linked)
