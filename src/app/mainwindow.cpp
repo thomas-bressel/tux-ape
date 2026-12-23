@@ -39,6 +39,7 @@
 #include "printerwindow.h"
 #include "registersdialog.h"
 #include "asicdialog.h"
+#include "c4cpcdialog.h"
 #include "fdcdialog.h"
 #include "discdialogs.h"
 #include "disceditordialog.h"
@@ -687,6 +688,7 @@ void MainWindow::createMenus()
     swapAction_ = addItem(file, tr("&Swap Discs A: and B:"), SHIFT | CTRL | Qt::Key_F3, [this] { swapDiscs(); });
     driveSetupAction_ = addItem(file, tr("&Drive Setup..."), Qt::Key_F2, [this] { driveSetup(); });
     cartridgeAction_ = addItem(file, tr("Load &Cartridge..."), CTRL | Qt::Key_F3, [this] { chooseCartridge(); });
+    addItem(file, tr("C4C&PC Cartridge..."), {}, [this] { showC4cpc(); });
     QMenu* tape = file->addMenu(tr("&Tape"));
     tapeControlAction_ = addItem(tape, tr("&Show Tape Control"), {}, [this] { showTapeControl(); });
     addItem(tape, tr("&Insert Tape Image..."), CTRL | Qt::Key_F4, [this] { chooseTape(); });
@@ -1089,6 +1091,75 @@ void MainWindow::showDiscController()
     }
     discController_->show();
     discController_->raise();
+}
+
+void MainWindow::showC4cpc()
+{
+    if (!c4cpcDialog_) {
+        c4cpcDialog_ = new C4cpcDialog(emulator_, this);
+        placeWindow(c4cpcDialog_, "C4CPC");
+        connect(c4cpcDialog_, &C4cpcDialog::changed, this, &MainWindow::setC4cpc);
+        connect(c4cpcDialog_, &C4cpcDialog::chooseCard, this, &MainWindow::chooseC4cpcCard);
+        connect(c4cpcDialog_, &C4cpcDialog::resetPressed, this, [this] {
+            emulator_->withMachine([](tuxape::Cpc& cpc) { cpc.startC4cpc(); });
+            c4cpcDialog_->refresh();
+        });
+    }
+    c4cpcDialog_->refresh();
+    c4cpcDialog_->show();
+    c4cpcDialog_->raise();
+}
+
+void MainWindow::setC4cpc(bool fitted, QString card, int switches)
+{
+    Settings settings = settings_;
+    settings.machine = emulator_->machine();
+    // Its card, the first time: the one TuxAPE comes with.
+    if (fitted && card.isEmpty())
+        if (const QString ready = userFolder() + QStringLiteral("/c4cpc"); QFileInfo(ready).isDir())
+            card = ready;
+    const bool wasFitted = settings.machine.c4cpc && settings.machine.isPlus();
+    // Put in or out, or another card: the machine is switched off and on.
+    // The switches alone are read at the next reset, as on the cartridge.
+    const bool replug = fitted != wasFitted || (fitted && card.toStdString() != settings.machine.c4cpcCard);
+    if (fitted && !settings.machine.isPlus()) {
+        // A Plus: its firmware is the cartridge's (see insertCartridgeFile).
+        settings.machine.lowerRom.clear();
+        settings.machine.upperRoms[0].clear();
+        settings.machine.upperRoms[7].clear();
+    }
+    settings.machine.c4cpc = fitted;
+    settings.machine.c4cpcCard = card.toStdString();
+    settings.machine.c4cpcSwitches = switches & 15;
+    if (fitted) {
+        settings.machine.cartridgeEnabled = settings.machine.plus = true;
+        settings.crtcType = static_cast<int>(tuxape::CrtcType::AsicPlus);
+    } else if (wasFitted && settings.machine.cartridge.empty()) {
+        // Out: the Plus's own cartridge in its place.
+        settings.machine.cartridge = "CPC_PLUS.CPR";
+    }
+    const QString error = emulator_->setupMachine(settings.machine, replug);
+    if (fitted)
+        emulator_->setCrtcType(tuxape::CrtcType::AsicPlus);
+    settings_ = settings;
+    if (!settings_.save())
+        report(tr("Cannot save the settings to %1.").arg(QDir::toNativeSeparators(Settings::file())));
+    if (!error.isEmpty())
+        report(tr("%1.").arg(error.left(1).toUpper() + error.mid(1)));
+    if (c4cpcDialog_)
+        c4cpcDialog_->refresh();
+}
+
+void MainWindow::chooseC4cpcCard()
+{
+    const tuxape::MachineConfig machine = emulator_->machine();
+    QString start = QString::fromStdString(machine.c4cpcCard);
+    if (start.isEmpty())
+        start = QFileInfo(userFolder() + QStringLiteral("/c4cpc")).isDir() ? userFolder() + QStringLiteral("/c4cpc")
+                                                                           : userFolder();
+    const QString folder = QFileDialog::getExistingDirectory(this, tr("The C4CPC's Micro SD Card: a Folder"), start);
+    if (!folder.isEmpty())
+        setC4cpc(true, folder, machine.c4cpcSwitches);
 }
 
 void MainWindow::showGraphics()
@@ -1924,6 +1995,8 @@ bool MainWindow::insertCartridgeFile(const QString& path)
     }
     settings.machine.cartridge = QDir::toNativeSeparators(path).toStdString();
     settings.machine.cartridgeEnabled = settings.machine.plus = true;
+    // A cartridge takes the C4CPC's place.
+    settings.machine.c4cpc = false;
     settings.crtcType = static_cast<int>(tuxape::CrtcType::AsicPlus);
     const QString error = emulator_->setupMachine(settings.machine, true);
     emulator_->setCrtcType(tuxape::CrtcType::AsicPlus);

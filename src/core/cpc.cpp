@@ -60,6 +60,50 @@ void Cpc::coldReset()
     // A Gotek is powered by the machine: it starts again from its key.
     if (gotek_)
         gotek_->powerOn();
+    // So is a C4CPC: its switches' cartridge.
+    if (c4cpc_) {
+        c4cpc_->powerOn();
+        Cartridge cartridge;
+        cartridge.data.assign(c4cpc_->memory().begin(), c4cpc_->memory().end());
+        setCartridge(&cartridge);
+        reset();
+    }
+}
+
+void Cpc::fitC4cpc(bool fitted)
+{
+    if (fitted == (c4cpc_ != nullptr))
+        return;
+    if (fitted)
+        c4cpc_ = std::make_unique<C4cpc>();
+    else
+        c4cpc_.reset();
+    memory_.setBusWatched(fitted);
+}
+
+void Cpc::startC4cpc()
+{
+    if (!c4cpc_)
+        return;
+    c4cpc_->powerOn();
+    c4cpcRestart();
+}
+
+void Cpc::c4cpcRestart()
+{
+    Cartridge cartridge;
+    cartridge.data.assign(c4cpc_->memory().begin(), c4cpc_->memory().end());
+    setCartridge(&cartridge);
+    reset();
+}
+
+void Cpc::watchRead(uint16_t addr)
+{
+    if (memory_.slotsWatched())
+        memory_.watchSlot(addr);
+    if (c4cpc_)
+        if (const int page = memory_.cartridgePageAt(addr); page >= 0)
+            c4cpc_->read(page, addr & 0x3FFF, memory_.cartridgeMemory());
 }
 
 void Cpc::run(uint32_t microseconds)
@@ -90,6 +134,9 @@ void Cpc::run(uint32_t microseconds)
         stopRun_ = false;
     }
     syncSound();
+    // A cartridge the C4CPC's menu has loaded: the machine starts on it.
+    if (c4cpc_ && c4cpc_->takeRestart()) [[unlikely]]
+        c4cpcRestart();
 }
 
 void Cpc::runToVsync(uint32_t longest)

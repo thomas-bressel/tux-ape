@@ -33,6 +33,7 @@ class GraphicsDialog;
 class PluginManager;
 class RegistersDialog;
 class AsicDialog;
+class C4cpcDialog;
 class FdcDialog;
 class ScreenWidget;
 class TapeDialog;
@@ -202,6 +203,7 @@ private:
     RegistersDialog* registers_ = nullptr;
     AsicDialog* asicRegisters_ = nullptr;
     FdcDialog* discController_ = nullptr;
+    C4cpcDialog* c4cpcDialog_ = nullptr;
     BreakpointsDialog* breakpoints_ = nullptr;
     TimersDialog* timers_ = nullptr;
     GraphicsDialog* graphics_ = nullptr;
@@ -277,6 +279,11 @@ private:
     void showRegisters();
     void showAsicRegisters();
     void showDiscController();
+    // The C4CPC: its window; in the cartridge port or out, with its card
+    // and switches (kept in the settings); its card chosen.
+    void showC4cpc();
+    void setC4cpc(bool fitted, QString card, int switches);
+    void chooseC4cpcCard();
     void showBreakpoints();
     void showDataAreas();
     void showTimers();

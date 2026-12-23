@@ -12,6 +12,7 @@
 #include "core/cartridge.h"
 #include "core/crtc.h"
 #include "core/fdc.h"
+#include "core/c4cpc.h"
 #include "core/gate_array.h"
 #include "core/gotek.h"
 #include "core/ide.h"
@@ -233,6 +234,14 @@ public:
     // (0 for A:), whose disc goes; -1 takes it out, a 3" drive back in its
     // place. Null without one.
     void fitGotek(int drive);
+    // A C4CPC (see c4cpc.h) in the cartridge port, or none: with one, the
+    // machine is a Plus whose cartridge is the C4CPC's RAM, what its
+    // switches choose loaded at power on (startC4cpc, or coldReset).
+    void fitC4cpc(bool fitted);
+    C4cpc* c4cpc() { return c4cpc_.get(); }
+    // Its reset button: the cartridge of its switches, the machine started
+    // again on it.
+    void startC4cpc();
     Gotek* gotek() { return gotek_.get(); }
     bool plus() const { return plus_; }
     Asic& asic() { return asic_; }
@@ -327,8 +336,8 @@ public:
         waitForGateArray();
         advance(1);
         uint8_t v = memory_.read(addr);
-        if (memory_.slotsWatched()) [[unlikely]]
-            memory_.watchSlot(addr);
+        if (memory_.readsWatched()) [[unlikely]]
+            watchRead(addr);
         // Nothing answers in the unused parts of the ASIC's page of
         // registers: what is read there is what the bus last carried, the
         // last byte of the instruction that does the reading (Kevin
@@ -512,6 +521,9 @@ private:
     std::string xmemFile_;
     std::unique_ptr<IdeDisc> ide_;
     std::unique_ptr<Gotek> gotek_;  // after fdc_, whose drive it holds
+    std::unique_ptr<C4cpc> c4cpc_;
+    void watchRead(uint16_t addr);
+    void c4cpcRestart();
     bool plus_ = false;
     AudioMixer audio_;
 

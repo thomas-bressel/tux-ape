@@ -92,6 +92,22 @@ public:
     // A cartridge in slots: the Z80 has read at `addr` (see setCartridge).
     bool slotsWatched() const { return slots_ > 1; }
     void watchSlot(uint16_t addr);
+    // Whether the machine is to be told of each read: a cartridge in
+    // slots, or one that listens to its bus (a C4CPC: setBusWatched).
+    bool readsWatched() const { return slots_ > 1 || busWatched_; }
+    void setBusWatched(bool on) { busWatched_ = on; }
+    // The cartridge's page a read at `addr` gets, or -1 if it is not the
+    // cartridge's.
+    int cartridgePageAt(uint16_t addr) const
+    {
+        const uint8_t* at = readMap_[addr >> 14];
+        if (cartridge_.empty() || at < cartridge_.data() || at >= cartridge_.data() + cartridge_.size())
+            return -1;
+        return static_cast<int>((at - cartridge_.data()) / kBankSize);
+    }
+    // The cartridge's memory, for one that is RAM its own microcontroller
+    // fills (a C4CPC): what is written there is read at once.
+    std::span<uint8_t> cartridgeMemory() { return cartridge_; }
     int cartridgeSlots() const { return slots_; }
     int cartridgeSlot() const { return slot_; }
     // The ASIC, whose page of registers RMR2 can show at &4000-&7FFF.
@@ -198,6 +214,7 @@ private:
     bool upperEnabled_ = true;
     uint8_t upperSelected_ = 0;
     bool upperChosen_ = false;  // since the last reset (see setCartridge)
+    bool busWatched_ = false;
     uint8_t ramConfig_ = 0xC0;
     uint8_t ramPage_ = 0;
 

@@ -834,6 +834,85 @@
     </message>
 </context>
 <context>
+    <name>C4cpcDialog</name>
+    <message>
+        <source>TuxAPE - C4CPC</source>
+        <translation>TuxAPE - C4CPC</translation>
+    </message>
+    <message>
+        <source>C4CPC in the &amp;cartridge port</source>
+        <translation>C4CPC dans le port &amp;cartouche</translation>
+    </message>
+    <message>
+        <source>A cartridge with 512K of RAM, filled from its micro SD card: the machine becomes a Plus, and starts on the cartridge its switches choose</source>
+        <translation>Une cartouche de 512 Ko de RAM, remplie depuis sa carte micro SD : la machine devient un Plus, et démarre sur la cartouche que choisissent ses interrupteurs</translation>
+    </message>
+    <message>
+        <source>Micro SD &amp;Card...</source>
+        <translation>&amp;Carte micro SD...</translation>
+    </message>
+    <message>
+        <source>The folder that stands for its micro SD card: _C4CPC/0 to _C4CPC/F, one cartridge (CPR or BIN) in each</source>
+        <translation>Le dossier qui tient lieu de carte micro SD : _C4CPC/0 à _C4CPC/F, une cartouche (CPR ou BIN) dans chacun</translation>
+    </message>
+    <message>
+        <source>ON</source>
+        <translation>ON</translation>
+    </message>
+    <message>
+        <source>Switch %1: %2 to the slot&apos;s number</source>
+        <translation>Interrupteur %1 : ajoute %2 au numéro du slot</translation>
+    </message>
+    <message>
+        <source>&amp;Reset</source>
+        <translation>&amp;Reset</translation>
+    </message>
+    <message>
+        <source>The C4CPC&apos;s reset button: the cartridge its switches choose is loaded, the machine starts on it</source>
+        <translation>Le bouton Reset de la C4CPC : la cartouche que choisissent ses interrupteurs est chargée, la machine démarre dessus</translation>
+    </message>
+    <message>
+        <source>Micro SD card:</source>
+        <translation>Carte micro SD :</translation>
+    </message>
+    <message>
+        <source>Switches:</source>
+        <translation>Interrupteurs :</translation>
+    </message>
+    <message>
+        <source>Loaded:</source>
+        <translation>Chargée :</translation>
+    </message>
+    <message>
+        <source>The switches are read at power on and by Reset, as on the cartridge.</source>
+        <translation>Les interrupteurs sont lus à l&apos;allumage et par Reset, comme sur la cartouche.</translation>
+    </message>
+    <message>
+        <source>No card</source>
+        <translation>Pas de carte</translation>
+    </message>
+    <message>
+        <source>Slot %1</source>
+        <translation>Slot %1</translation>
+    </message>
+    <message>
+        <source>Slot %1: no cartridge in _C4CPC/%1</source>
+        <translation>Slot %1 : pas de cartouche dans _C4CPC/%1</translation>
+    </message>
+    <message>
+        <source>Slot %1: %2</source>
+        <translation>Slot %1 : %2</translation>
+    </message>
+    <message>
+        <source>(not in the port)</source>
+        <translation>(pas dans le port)</translation>
+    </message>
+    <message>
+        <source>nothing</source>
+        <translation>rien</translation>
+    </message>
+</context>
+<context>
     <name>DebuggerDialog</name>
     <message>
         <source>TuxAPE Debugger</source>
@@ -2661,6 +2740,10 @@
         <translation>Charger une &amp;cartouche...</translation>
     </message>
     <message>
+        <source>C4C&amp;PC Cartridge...</source>
+        <translation>Cartouche C4C&amp;PC...</translation>
+    </message>
+    <message>
         <source>&amp;Tape</source>
         <translation>Ca&amp;ssette</translation>
     </message>
@@ -2967,6 +3050,10 @@
     <message>
         <source>Paused</source>
         <translation>En pause</translation>
+    </message>
+    <message>
+        <source>The C4CPC&apos;s Micro SD Card: a Folder</source>
+        <translation>La carte micro SD de la C4CPC : un dossier</translation>
     </message>
     <message>
         <source>&lt;p&gt;An emulator of the Amstrad CPC 464, 664 and 6128 and of the 464 Plus and 6128 Plus, made after WinAPE 2.0 Beta 2.&lt;/p&gt;&lt;h3&gt;Getting started&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;A disc:&lt;/b&gt; drop its file on the window, or use File &amp;gt; Drive A: &amp;gt; Insert Disc Image. Type &lt;tt&gt;cat&lt;/tt&gt; to see what is on it, then &lt;tt&gt;run&quot;name&lt;/tt&gt;.&lt;/li&gt;&lt;li&gt;&lt;b&gt;A tape:&lt;/b&gt; File &amp;gt; Tape &amp;gt; Insert Tape Image (CDT, TZX, WAV or VOC). On a machine with a disc drive type &lt;tt&gt;|tape&lt;/tt&gt; first, then &lt;tt&gt;run&quot;&lt;/tt&gt; and press a key: the tape plays by itself.&lt;/li&gt;&lt;li&gt;&lt;b&gt;A cartridge&lt;/b&gt; (Plus): File &amp;gt; Load Cartridge. The machine restarts on it.&lt;/li&gt;&lt;li&gt;&lt;b&gt;A snapshot:&lt;/b&gt; File &amp;gt; Load Snapshot brings a machine back as it was saved.&lt;/li&gt;&lt;li&gt;&lt;b&gt;The Library&lt;/b&gt; lists the programs of the folders you name; a double click puts one in the machine.&lt;/li&gt;&lt;li&gt;The machine, its ROMs, the display, the sound and the keyboard are set in Settings.&lt;/li&gt;&lt;/ul&gt;</source>

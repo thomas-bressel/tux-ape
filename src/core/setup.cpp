@@ -270,7 +270,25 @@ bool applyMachine(Cpc& cpc, const MachineConfig& config, const std::filesystem::
     // A Plus: the cartridge. The 464 Plus has no disc drive, and so no
     // AMSDOS in its ROM 7.
     std::optional<Cartridge> cartridge;
-    if (config.isPlus()) {
+    if (config.isPlus() && config.c4cpc) {
+        // A C4CPC: its RAM is the cartridge, what its switches choose
+        // loaded when it is put in or its card changes, and at power on.
+        const bool fresh = !cpc.c4cpc() || cpc.c4cpc()->card() != std::filesystem::path(config.c4cpcCard);
+        cpc.fitC4cpc(true);
+        C4cpc& c4cpc = *cpc.c4cpc();
+        c4cpc.setSwitches(config.c4cpcSwitches);
+        if (fresh) {
+            c4cpc.removeCard();
+            if (!config.c4cpcCard.empty() && !c4cpc.insertCard(config.c4cpcCard))
+                missing += (missing.empty() ? "" : ", ") + config.c4cpcCard;
+            c4cpc.powerOn();
+            cartridge.emplace();
+            cartridge->data.assign(c4cpc.memory().begin(), c4cpc.memory().end());
+        }
+    } else {
+        cpc.fitC4cpc(false);
+    }
+    if (config.isPlus() && !config.c4cpc) {
         std::filesystem::path file = findRom(config.cartridge, romDir);
         if (file.empty())
             file = findRom(config.cartridge + ".cpr", romDir);
@@ -285,7 +303,8 @@ bool applyMachine(Cpc& cpc, const MachineConfig& config, const std::filesystem::
     // controller (CPCWiki: its board is the 6128 Plus's, with the
     // components left out); a disc interface plugged into it uses that
     // AMSDOS.
-    cpc.setCartridge(cartridge ? &*cartridge : nullptr, true, config.largeCartridges);
+    if (!(config.isPlus() && config.c4cpc) || cartridge)
+        cpc.setCartridge(cartridge ? &*cartridge : nullptr, true, config.largeCartridges && !config.c4cpc);
     cpc.setDiscInterface(!(config.isPlus() && config.ram == RamExpansion::None));
 
     if (missing.empty())

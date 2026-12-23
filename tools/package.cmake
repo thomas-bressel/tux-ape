@@ -14,7 +14,8 @@
 #
 # and, beside the program: LISEZMOI.txt and README.txt, profile/ (TuxAPE's
 # profiles), roms/, plugins/, library/, assembly/, gotek/ (the Gotek's USB
-# key), dsk/, savestates/, and img/ with the cards' files blank.
+# key), c4cpc/ (the C4CPC's card), dsk/, savestates/, and img/ with the
+# cards' files blank.
 
 cmake_minimum_required(VERSION 3.21)
 
@@ -104,7 +105,7 @@ foreach(licence LGPL-3 GPL-3)
 endforeach()
 
 # ---- The folders beside it ----
-foreach(folder profile roms plugins library assembly gotek dsk img savestates)
+foreach(folder profile roms plugins library assembly gotek c4cpc dsk img savestates)
     file(MAKE_DIRECTORY "${OUT}/${folder}")
 endforeach()
 foreach(readme LISEZMOI.txt README.txt LICENCE.txt)
@@ -120,6 +121,9 @@ if(IS_DIRECTORY "${ROOT}/roms")
 endif()
 if(IS_DIRECTORY "${ROOT}/gotek")
     file(COPY "${ROOT}/gotek/" DESTINATION "${OUT}/gotek")
+endif()
+if(IS_DIRECTORY "${ROOT}/c4cpc")
+    file(COPY "${ROOT}/c4cpc/" DESTINATION "${OUT}/c4cpc")
 endif()
 if(IS_DIRECTORY "${ROOT}/library")
     file(GLOB_RECURSE folders LIST_DIRECTORIES true RELATIVE "${ROOT}/library" "${ROOT}/library/*")

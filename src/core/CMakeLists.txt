@@ -3,6 +3,7 @@ add_library(tuxape_core STATIC
     assembler.cpp
     audio.cpp
     autotype.cpp
+    c4cpc.cpp
     cartridge.cpp
     condition.cpp
     cpc.cpp

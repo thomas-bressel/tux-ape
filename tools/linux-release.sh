@@ -44,12 +44,14 @@ mkdir -p "$src"
 rsync -a --exclude build --exclude '*.user' /mnt/project/{CMakeLists.txt,CMakePresets.json,README.md,PLUGINS.md,sdk,src,tests,tools,profile} "$src/"
 # What the archive holds besides the program is dist/'s, as the user has
 # put it there: the ROMs, the profiles, the Library with its programs, the
-# assembler sources, the Gotek's USB key, the plug-ins' README.
+# assembler sources, the Gotek's USB key, the C4CPC's card, the plug-ins'
+# README.
 [ -d /mnt/project/dist/roms ] && [ -d /mnt/project/dist/profile ] && [ -d /mnt/project/dist/library ] \
     || { echo "dist/ of the project lacks roms, profile or library" >&2; exit 1; }
 rsync -a /mnt/project/dist/{roms,library} "$src/"
 [ -d /mnt/project/dist/assembly ] && rsync -a /mnt/project/dist/assembly "$src/"
 [ -d /mnt/project/dist/gotek ] && rsync -a /mnt/project/dist/gotek "$src/"
+[ -d /mnt/project/dist/c4cpc ] && rsync -a /mnt/project/dist/c4cpc "$src/"
 mkdir -p "$src/plugins" && cp /mnt/project/dist/plugins/README.md "$src/plugins/" 2>/dev/null || true
 
 # The rest as the user who asked: as root, a file made read-only can be
@@ -77,7 +79,7 @@ grep -E "tests passed" /tmp/test.log
 # on the machine that made the archive may name the files of its cards
 # there: they go back to the program's own folder.
 rsync -a --delete /mnt/project/dist/profile/ "$src/profile/"
-sed -i -E '/^(X-MEM Flash|X-MASS Disc)=/d' "$src"/profile/*.tpf
+sed -i -E '/^(X-MEM Flash|X-MASS Disc|C4CPC Card)=/d' "$src"/profile/*.tpf
 
 version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' "$src/CMakeLists.txt" | head -1)
 name="tuxape-$version-linux-x86_64"

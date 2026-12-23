@@ -118,6 +118,10 @@ void Settings::read(const tuxape::IniFile& ini)
         machine.cartridge = ini.get(kRoms, "Cartridge");
     machine.cartridgeEnabled = ini.getBool(kRoms, "Cartridge Enabled", machine.cartridgeEnabled);
     machine.largeCartridges = ini.getBool(kRoms, "Large Cartridges", machine.largeCartridges);
+    machine.c4cpc = ini.getBool(kRoms, "C4CPC", machine.c4cpc);
+    if (ini.has(kRoms, "C4CPC Card"))
+        machine.c4cpcCard = ini.get(kRoms, "C4CPC Card");
+    machine.c4cpcSwitches = std::clamp(ini.getInt(kRoms, "C4CPC Switches", machine.c4cpcSwitches), 0, 15);
     if (ini.has(kRoms, "Multiface"))
         machine.multifaceRom = ini.get(kRoms, "Multiface");
     machine.multifaceEnabled = ini.getBool(kRoms, "Multiface Enabled", machine.multifaceEnabled);
@@ -310,6 +314,9 @@ void Settings::write(tuxape::IniFile& ini, unsigned parts) const
         ini.set(kRoms, "Cartridge", machine.cartridge);
         ini.setBool(kRoms, "Cartridge Enabled", machine.cartridgeEnabled);
         ini.setBool(kRoms, "Large Cartridges", machine.largeCartridges);
+        ini.setBool(kRoms, "C4CPC", machine.c4cpc);
+        ini.set(kRoms, "C4CPC Card", machine.c4cpcCard);
+        ini.setInt(kRoms, "C4CPC Switches", machine.c4cpcSwitches);
         ini.set(kRoms, "Multiface", machine.multifaceRom);
         ini.setBool(kRoms, "Multiface Enabled", machine.multifaceEnabled);
         ini.setBool(kConfiguration, "Enable Plus", machine.plus);

@@ -45,6 +45,10 @@ CMakeUserPresets.json
 # The Gotek's USB key TuxAPE comes with: the HxC Manager (NoRecess's) and
 # its configuration, not ours to version either.
 /gotek/
+
+# The C4CPC's micro SD card TuxAPE comes with: its menu (CprSelect) and
+# cartridges, not ours to version.
+/c4cpc/
 /roms-avant-convention.tar.gz
 
 # The plugins the user installed: programs of their own makers. The folder

@@ -55,7 +55,13 @@ struct MachineConfig {
     // TuxAPE's own, as ACE-DL: a cartridge of more than 512K, in slots
     // (see Memory::setCartridge); without it, its first 512K.
     bool largeCartridges = false;
-    bool isPlus() const { return plus && cartridgeEnabled && !cartridge.empty(); }
+    // TuxAPE's own: a C4CPC in the cartridge port (see c4cpc.h), in place
+    // of the cartridge named above: its micro SD card, a folder, and the
+    // slot its switches choose.
+    bool c4cpc = false;
+    std::string c4cpcCard;
+    int c4cpcSwitches = 15;
+    bool isPlus() const { return plus && cartridgeEnabled && (!cartridge.empty() || c4cpc); }
     // WinAPE's "Enable Multiface" and its ROM, looked for like the others;
     // with none named, "multiface2" is.
     std::string multifaceRom;
