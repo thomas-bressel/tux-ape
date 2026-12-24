@@ -66,7 +66,7 @@ chargement des fenêtres :
 Crédits
 -------
 
-TuxAPE © Thomas Bressel 2026. Version 1.1. Licence d'utilisation : LICENCE.txt.
+TuxAPE © Thomas Bressel 2026, sous licence CC BY-NC 4.0 : voir LICENCE.txt.
 
 WinAPE, le modèle de cet émulateur, est l'œuvre de Richard Wilson. TuxAPE en
 reprend le fonctionnement et les formats de fichiers, pas le code.

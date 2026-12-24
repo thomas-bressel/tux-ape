@@ -67,7 +67,7 @@ windows are loaded:
 Credits
 -------
 
-TuxAPE © Thomas Bressel 2026. Version 1.1. Licence of use: LICENCE.txt.
+TuxAPE © Thomas Bressel 2026, licensed under CC BY-NC 4.0: see LICENCE.txt.
 
 WinAPE, the model of this emulator, is the work of Richard Wilson. TuxAPE
 takes up how it works and its file formats, not its code.

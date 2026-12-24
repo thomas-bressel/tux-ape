@@ -1,0 +1,97 @@
+TuxAPE
+Copyright (c) 2026 Thomas Bressel
+https://github.com/thomas-bressel/tux-ape
+
+
+FRANÇAIS
+--------
+
+TuxAPE est sous licence Creative Commons Attribution - Pas d'utilisation
+commerciale 4.0 International (CC BY-NC 4.0). Le texte qui fait foi est
+dans le fichier LICENSE ; sa traduction française officielle est sur
+https://creativecommons.org/licenses/by-nc/4.0/legalcode.fr
+
+En résumé (ce résumé ne remplace pas la licence) :
+
+- Vous pouvez utiliser TuxAPE, le copier, le donner, le modifier, et
+  reprendre son code, en tout ou en partie, dans vos propres projets.
+
+- La mention de son origine est obligatoire. Tout projet qui reprend
+  TuxAPE ou une partie de son code doit dire, dans sa documentation, ses
+  crédits ou sa fenêtre « À propos » :
+
+      Contient TuxAPE, de Thomas Bressel,
+      https://github.com/thomas-bressel/tux-ape,
+      sous licence CC BY-NC 4.0.
+
+  et dire ce qui a été changé. Gardez aussi ce fichier et le fichier
+  LICENSE avec le code repris.
+
+- Rien n'est payant. Personne ne peut tirer d'argent ni de bénéfice de
+  TuxAPE ou de ce qui le reprend : pas de vente, pas de version ou de
+  service payant, pas d'abonnement, pas de publicité, pas de plug-in
+  payant.
+
+- Le nom « TuxAPE » n'est pas couvert par la licence. Une version modifiée
+  ne doit pas se faire passer pour la version officielle, ni laisser
+  croire que l'auteur la soutient.
+
+- TuxAPE est fourni tel quel, sans aucune garantie (section 5 de la
+  licence).
+
+Ce que la licence ne couvre pas :
+
+- les plug-ins écrits par d'autres, qui restent leurs œuvres ;
+- les bibliothèques que TuxAPE emploie : Qt 6 (LGPL version 3), SDL 2
+  (zlib), xcb-util (MIT), zlib (zlib) ;
+- les ROM et les disquettes données avec TuxAPE, qui sont du domaine
+  public ; le HxC Manager de la clé du Gotek (NoRecess/Condense, pour
+  HxC2001) et les cartouches de la carte de la C4CPC, qui appartiennent à
+  leurs auteurs ;
+- les jeux et les programmes que vous chargez dans TuxAPE.
+
+
+ENGLISH
+-------
+
+TuxAPE is licensed under the Creative Commons Attribution-NonCommercial
+4.0 International licence (CC BY-NC 4.0). The binding text is in the
+LICENSE file, and at
+https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+In short (this summary does not replace the licence):
+
+- You may use TuxAPE, copy it, give it away, change it, and take its
+  code, in whole or in part, into your own projects.
+
+- Saying where it comes from is required. Any project that takes TuxAPE
+  or part of its code must say, in its documentation, its credits or its
+  "About" window:
+
+      Contains TuxAPE, by Thomas Bressel,
+      https://github.com/thomas-bressel/tux-ape,
+      licensed under CC BY-NC 4.0.
+
+  and say what was changed. Keep this file and the LICENSE file with the
+  code taken.
+
+- Nothing is paid for. Nobody may make money or profit from TuxAPE or
+  from what takes it: no selling, no paid version or service, no
+  subscription, no advertising, no paid plug-in.
+
+- The name "TuxAPE" is not covered by the licence. A changed version must
+  not pass itself off as the official version, nor suggest that the
+  author endorses it.
+
+- TuxAPE comes as it is, without any warranty (section 5 of the licence).
+
+What the licence does not cover:
+
+- plug-ins written by others, which remain their works;
+- the libraries TuxAPE uses: Qt 6 (LGPL version 3), SDL 2 (zlib),
+  xcb-util (MIT), zlib (zlib);
+- the ROMs and discs that come with TuxAPE, which are in the public
+  domain; the HxC Manager on the Gotek's key (NoRecess/Condense, for
+  HxC2001) and the cartridges on the C4CPC's card, which belong to their
+  authors;
+- the games and programs you load into TuxAPE.

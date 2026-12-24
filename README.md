@@ -109,6 +109,19 @@ Les tests dont le programme manque sont simplement ignorés.
 
 `tools/fetch-references.sh` télécharge le Compendium dans `reference/`.
 
+## Licence
+
+TuxAPE © 2026 Thomas Bressel, sous licence
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr)
+(texte complet : [LICENSE](LICENSE)). Vous pouvez l'utiliser, le modifier et
+reprendre son code dans vos projets, **sans jamais rien faire payer ni en
+tirer de bénéfice**, et **en disant
+d'où il vient** : « Contient TuxAPE, de Thomas Bressel,
+https://github.com/thomas-bressel/tux-ape, sous licence CC BY-NC 4.0 », dans
+la documentation, les crédits ou la fenêtre « À propos » de votre projet.
+[NOTICE](NOTICE) donne le détail, et ce que la licence ne couvre pas : Qt,
+SDL, les ROM et les fichiers des autres.
+
 ## Organisation
 
 | Dossier | Contenu |
