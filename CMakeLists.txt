@@ -20,6 +20,10 @@ option(TUXAPE_UPDATE_DIST "Bring dist/ up to date each time the program is built
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -Wpedantic)
+    # A plain char is signed on x86 and unsigned on ARM. TuxAPE is tried
+    # on x86, so ARM's builds take its signed char. (All tests also pass
+    # with -funsigned-char: the bytes the Z80 reads as signed are int8_t.)
+    add_compile_options(-fsigned-char)
 elseif(MSVC)
     # The sources are UTF-8; the standard as it is written; windows.h's
     # min and max macros left out.
