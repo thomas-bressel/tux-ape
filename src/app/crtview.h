@@ -44,16 +44,34 @@ public:
     static QImage render(const QImage& frame, const QSize& pixels, bool mask = true, const CrtLook& look = {});
     // How long the graphics card takes to draw a picture of that size, in
     // milliseconds, and which card it is. Negative if it cannot be done.
-    static double measure(const QSize& pixels, QString* card = nullptr);
+    static double measure(const QSize& pixels, QString* card = nullptr, const CrtLook& look = {}, int times = 200);
+    // Whether this graphics card needs Light to keep up with the machine.
+    // Measured the first time it is asked, in a fraction of a second.
+    static bool slowCard();
 
 private:
+    void smooth(GLuint texture);
+    bool prepare(bool light);
+    bool fit(QOpenGLFramebufferObject*& buffer, const QSize& size);
+
     QImage frame_;
     bool dirty_ = false;
     GLuint frameTexture_ = 0;
     QSize textureSize_;
     QOpenGLShaderProgram blur_;
+    QOpenGLShaderProgram beam_;
+    QOpenGLShaderProgram glassMaker_;
     QOpenGLShaderProgram tube_;
+    QOpenGLShaderProgram behind_;
     QOpenGLFramebufferObject* glow_[5] = {};
+    bool light_ = false;  // what the programs were made for
+    QOpenGLFramebufferObject* beams_ = nullptr;  // the light along each scan line
+    QOpenGLFramebufferObject* glass_ = nullptr;  // the mask and the tube's face
+    QOpenGLFramebufferObject* small_ = nullptr;  // Light's tube
+    // What the glass was drawn for.
+    bool glassMask_ = false;
+    CrtLook glassLook_;
+    int glassLines_ = 0;
 };
 
 // The widget: a child of the screen widget, which keeps the keyboard and
@@ -74,6 +92,8 @@ public:
     bool mask() const { return mask_; }
     void setLook(const CrtLook& look);
     const CrtLook& look() const { return look_; }
+    // The quality it is drawn with, High or Light, once the look is set.
+    CrtLook::Quality quality() const { return drawn_.quality; }
     // True once drawing has been found impossible here.
     bool failed() const { return failed_; }
 
@@ -93,6 +113,7 @@ protected:
 private:
     CrtRenderer renderer_;
     CrtLook look_;
+    CrtLook drawn_;  // the same, Automatic settled
     bool mask_ = true;
     bool failed_ = false;
 };

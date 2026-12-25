@@ -199,6 +199,7 @@ private:
     QCheckBox* crtShader_ = nullptr;
     QCheckBox* wholeRaster_ = nullptr;
     QSlider* crtSliders_[6] = {};
+    QComboBox* crtQuality_ = nullptr;
     QCheckBox* displaySync_ = nullptr;
     QCheckBox* welcome_ = nullptr;
     QCheckBox* throughX11_ = nullptr;

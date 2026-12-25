@@ -4184,6 +4184,26 @@ Choisissez d&apos;autres images de ROM dans Réglages &gt; Mémoire.</translatio
         <translation>De combien le canon bleu tombe à côté</translation>
     </message>
     <message>
+        <source>Automatic</source>
+        <translation>Automatique</translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation>Haute</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Légère</translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation>Qualité :</translation>
+    </message>
+    <message>
+        <source>Light is for a graphics card that cannot keep up, a Raspberry Pi&apos;s for one: the picture is a little less sharp. Automatic chooses by measuring the card.</source>
+        <translation>Légère est pour une carte graphique qui ne suit pas, comme celle d&apos;un Raspberry Pi : l&apos;image est un peu moins nette. Automatique choisit en mesurant la carte.</translation>
+    </message>
+    <message>
         <source>In step with a 50 Hz screen</source>
         <translation>Calé sur un écran 50 Hz</translation>
     </message>

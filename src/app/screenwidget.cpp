@@ -49,6 +49,13 @@ ScreenWidget::ScreenWidget(Emulator* emulator, QWidget* parent)
 {
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
+    // The first view drawn by the graphics card makes Qt destroy the window
+    // it is put in and make it again. Under Wayland the Settings window,
+    // open above it when the shader is turned on there, was closed with it,
+    // and the choice undone. With one in the window from the start, never
+    // shown, the window is of the right kind at once.
+    if (CrtView::supported() && CrtRenderer::available())
+        (new QOpenGLWidget(this))->hide();
     image_ = emulator_->frame();
     connect(emulator_, &Emulator::frameReady, this, &ScreenWidget::fetchFrame, Qt::QueuedConnection);
     connect(emulator_, &Emulator::driveLightChanged, this, [this] { showDriveLight(emulator_->driveLight()); },
