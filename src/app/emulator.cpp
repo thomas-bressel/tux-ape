@@ -1541,9 +1541,13 @@ void Emulator::threadMain()
             continue;
         }
         // At full throttle this thread would otherwise retake the lock
-        // before a waiting GUI call gets a chance.
-        if (waiters_ > 0)
-            std::this_thread::yield();
+        // before a waiting GUI call gets a chance: yielding is not enough,
+        // the call sleeps and is slower to wake than this thread to lock
+        // again. So it is waited for, two milliseconds at most. (On a
+        // Raspberry Pi, which never gets to 1000 %, the windows were left
+        // with two pictures a second.)
+        for (int n = 0; n < 40 && waiters_ > 0; ++n)
+            std::this_thread::sleep_for(std::chrono::microseconds(50));
 
         statsMicroseconds += Cpc::kFrameMicroseconds;
         const auto now = Clock::now();

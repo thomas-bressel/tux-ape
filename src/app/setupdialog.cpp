@@ -581,7 +581,17 @@ QWidget* SetupDialog::createDisplayPage()
     displaySync_->setObjectName("ckDisplaySync");
     displaySync_->setToolTip(tr("On a screen set to 50 Hz (or 100 Hz) the machine runs one frame to each picture the screen "
                                 "shows: what scrolls is as smooth as on a CTM644. On any other screen this does nothing."));
-    shaderGrid->addWidget(displaySync_, 4, 0, 1, 6);
+    shaderGrid->addWidget(displaySync_, 4, 0, 1, 3);
+    crtQuality_ = new QComboBox;
+    crtQuality_->setObjectName("cbCrtQuality");
+    crtQuality_->addItems({tr("Automatic"), tr("High"), tr("Light")});
+    crtQuality_->setToolTip(tr("Light is for a graphics card that cannot keep up, a Raspberry Pi's for one: the picture is "
+                               "a little less sharp. Automatic chooses by measuring the card."));
+    auto* qualityLabel = new QLabel(tr("Quality:"));
+    qualityLabel->setBuddy(crtQuality_);
+    shaderGrid->addWidget(qualityLabel, 4, 3);
+    shaderGrid->addWidget(crtQuality_, 4, 4, 1, 2);
+    connect(crtQuality_, &QComboBox::currentIndexChanged, this, announce);
     // Without the shader, the picture can show what the tube draws under
     // the monitor's case too.
     wholeRaster_ = new QCheckBox(tr("Without it: the whole picture the tube draws, what the monitor's case hides too"));
@@ -595,7 +605,12 @@ QWidget* SetupDialog::createDisplayPage()
     shaderGrid->setColumnStretch(1, 1);
     shaderGrid->setColumnStretch(4, 1);
     connect(crtShader_, &QCheckBox::toggled, this, announce);
-    connect(defaults, &QPushButton::clicked, this, [this] { setLook(CrtLook()); });
+    connect(defaults, &QPushButton::clicked, this, [this] {
+        // The six sliders alone: the quality is the graphics card's affair.
+        CrtLook look;
+        look.quality = chosenLook().quality;
+        setLook(look);
+    });
 
     // ---- Full Screen Colours: always true colour here ----
     auto* coloursBox = new QGroupBox(tr("Full Screen Colours"));
@@ -649,6 +664,7 @@ CrtLook SetupDialog::chosenLook() const
     int* const figures[6] = {&look.curvature, &look.scanLines, &look.mask, &look.glow, &look.blur, &look.fringe};
     for (int i = 0; i < 6; ++i)
         *figures[i] = crtSliders_[i]->value();
+    look.quality = static_cast<CrtLook::Quality>(crtQuality_->currentIndex());
     return look;
 }
 
@@ -657,6 +673,7 @@ void SetupDialog::setLook(const CrtLook& look)
     const int figures[6] = {look.curvature, look.scanLines, look.mask, look.glow, look.blur, look.fringe};
     for (int i = 0; i < 6; ++i)
         crtSliders_[i]->setValue(figures[i]);
+    crtQuality_->setCurrentIndex(static_cast<int>(look.quality));
 }
 
 int SetupDialog::chosenMonitor() const

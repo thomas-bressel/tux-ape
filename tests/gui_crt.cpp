@@ -14,6 +14,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QLabel>
@@ -24,6 +25,7 @@
 #include <QTest>
 #include <QThread>
 #include <QTimer>
+#include <QWindow>
 
 #include "check.h"
 #include "core/setup.h"
@@ -75,13 +77,18 @@ int main(int argc, char* argv[])
     Settings::setFile(folder.filePath("TuxAPE.ini"));
     const QString prefix = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
     if (prefix == "--time") {
-        for (const QSize size : {QSize(1440, 1080), QSize(2880, 2160)}) {
-            QString card;
-            const double each = CrtRenderer::measure(size, &card);
-            if (each < 0)
-                return std::printf("no graphics card to draw with\n"), 77;
-            std::printf("%d x %d: %.2f ms a picture, %.1f %% of the 20 ms a CPC frame lasts (%s)\n", size.width(),
-                        size.height(), each, each * 5.0, qPrintable(card));
+        for (const QSize size : {QSize(1433, 1008), QSize(2880, 2160)}) {
+            for (const auto quality : {CrtLook::Quality::High, CrtLook::Quality::Light}) {
+                QString card;
+                CrtLook look;
+                look.quality = quality;
+                const double each = CrtRenderer::measure(size, &card, look, 100);
+                if (each < 0)
+                    return std::printf("no graphics card to draw with\n"), 77;
+                std::printf("%d x %d, %s: %.2f ms a picture, %.1f %% of the 20 ms a CPC frame lasts (%s)\n", size.width(),
+                            size.height(), quality == CrtLook::Quality::High ? "high" : "light", each, each * 5.0,
+                            qPrintable(card));
+            }
         }
         return 0;
     }
@@ -216,6 +223,32 @@ int main(int argc, char* argv[])
         CHECK(meanLight(crisp, beside) < meanLight(drawn, beside));
     }
 
+    // Light: the same picture, a little less sharp. As bright, as dark away
+    // from the light, with its mask, and black outside the glass.
+    {
+        CrtLook look;
+        look.quality = CrtLook::Quality::Light;
+        const QImage light = CrtRenderer::render(frame, QSize(1440, 1080), true, look);
+        if (!prefix.isEmpty())
+            light.save(prefix + "crt-light.png");
+        CHECK(light.size() == QSize(1440, 1080));
+        const double lightWhite = meanLight(light, at(340, 110, 80, 50));
+        CHECK(lightWhite > white * 0.8 && lightWhite < white * 1.2);
+        const double lightBeside = meanLight(light, at(488, 110, 6, 50));
+        CHECK(lightBeside > besideSquare * 0.6 && lightBeside < besideSquare * 1.4);
+        CHECK(meanLight(light, QRect(0, 0, 12, 12)) < 0.001);
+        int red = 0, green = 0, blue = 0;
+        for (int x = 660; x < 660 + 90; ++x) {
+            const QRgb pixel = light.pixel(x, 135 * 4 + 2);
+            red += qRed(pixel) > qGreen(pixel) && qRed(pixel) > qBlue(pixel);
+            green += qGreen(pixel) > qRed(pixel) && qGreen(pixel) > qBlue(pixel);
+            blue += qBlue(pixel) > qRed(pixel) && qBlue(pixel) > qGreen(pixel);
+        }
+        CHECK(red >= 20 && green >= 20 && blue >= 20);
+        // The right way up: the grey band is at the top.
+        CHECK(meanLight(light, at(300, 25, 100, 20)) > 10 * meanLight(light, at(300, 225, 100, 20)));
+    }
+
     // In the application the shader is on unless turned off, and set as
     // TuxAPE has it. A display that cannot draw widgets with the graphics
     // card, such as the one tests run on, keeps the plain picture.
@@ -223,6 +256,11 @@ int main(int argc, char* argv[])
     emulator.setupMachine(tuxape::stockMachine(tuxape::CpcModel::Cpc6128), true);
     MainWindow window(&emulator);
     window.show();
+    window.applySettings(window.settings());  // as main() does
+    // The window is of the kind the shader needs before it is turned on:
+    // not made again then, with the Settings window above it.
+    if (CrtView::supported())
+        CHECK(window.screen()->findChild<QOpenGLWidget*>() && window.windowHandle()->surfaceType() == QSurface::OpenGLSurface);
     Settings settings = window.settings();
     CHECK(settings.crtShader && settings.crtLook == CrtLook());
     CHECK(window.screen()->crtShader() == CrtView::supported());
@@ -235,6 +273,19 @@ int main(int argc, char* argv[])
         settings.crtLook.glow = 150;
         window.applySettings(settings);
         CHECK(window.screen()->crtView() == crt && !crt->mask() && crt->look().glow == 150);
+        // Automatic is settled, and what is asked for is what is drawn.
+        CHECK(crt->quality() != CrtLook::Quality::Automatic);
+        settings.crtLook.quality = CrtLook::Quality::Light;
+        window.applySettings(settings);
+        CHECK(crt->quality() == CrtLook::Quality::Light);
+        // Turned off and on again, the window stays the one it was.
+        const QWindow* before = window.windowHandle();
+        const WId id = window.winId();
+        settings.crtShader = false;
+        window.applySettings(settings);
+        settings.crtShader = true;
+        window.applySettings(settings);
+        CHECK(window.windowHandle() == before && window.winId() == id);
         settings.monitorType = 0;
     }
     settings.crtShader = false;
@@ -280,6 +331,14 @@ int main(int argc, char* argv[])
             CHECK(!dialog.settings().crtShader);
             defaults->click();
             CHECK(lastLook == CrtLook() && dialog.settings().crtLook == CrtLook());
+            auto* quality = dialog.findChild<QComboBox*>("cbCrtQuality");
+            CHECK(quality && quality->count() == 3 && quality->currentIndex() == 0);
+            if (quality) {
+                quality->setCurrentIndex(2);
+                CHECK(lastLook.quality == CrtLook::Quality::Light);
+                defaults->click();  // the sliders' button, not the quality's
+                CHECK(dialog.settings().crtLook.quality == CrtLook::Quality::Light);
+            }
             for (QSlider* slider : sliders)
                 CHECK_EQ(slider->value(), 100);
             CHECK(!dialog.settings().crtShader);  // the box is not the button's
@@ -291,10 +350,12 @@ int main(int argc, char* argv[])
         kept.crtShader = false;
         kept.crtLook.curvature = 20;
         kept.crtLook.blur = 170;
+        kept.crtLook.quality = CrtLook::Quality::Light;
         CHECK(kept.save());
         Settings read;
         read.load();
-        CHECK(!read.crtShader && read.crtLook.curvature == 20 && read.crtLook.blur == 170 && read.crtLook.mask == 100);
+        CHECK(!read.crtShader && read.crtLook.curvature == 20 && read.crtLook.blur == 170 && read.crtLook.mask == 100
+              && read.crtLook.quality == CrtLook::Quality::Light);
     }
 
     // The machine stands still while the Settings window is open, and goes
@@ -405,6 +466,19 @@ int main(int argc, char* argv[])
         if (own < 47 || slow > 47 || fifty < 48)
             std::printf("frames a second: own %d, untold %d, slow %d, fifty %d, after %d, back %d\n", own, untold, slow,
                         fifty, after, back);
+        // Flat out, the windows still get their turn at the machine: each
+        // call waits for a frame or so, not for many.
+        machine.setDisplayEvery(1);
+        QElapsedTimer turns;
+        turns.start();
+        for (int n = 0; n < 50; ++n) {
+            frames();
+            QThread::usleep(500);
+        }
+        const auto taken = turns.elapsed();
+        CHECK(taken < 50 * 40);
+        if (taken >= 50 * 40)
+            std::printf("50 calls to the machine flat out: %lld ms\n", static_cast<long long>(taken));
         machine.stop();
     }
     return checkSummary("gui_crt");
