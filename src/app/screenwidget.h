@@ -12,6 +12,9 @@
 #include "core/monitor.h"
 #include "crtlook.h"
 
+class Gt65View;
+class QOpenGLWidget;
+
 class QPainter;
 class QTimer;
 
@@ -48,11 +51,14 @@ public:
     void setPalEmulation(bool pal);
     bool palEmulation() const { return pal_; }
     // TuxAPE's own: the picture as a CTM644 monitor shows it (see CrtView),
-    // drawn by the graphics card. Where there is none to do it the picture
-    // stays as it was. A colour tube has a mask, a green or grey one none.
-    void setCrtShader(bool on, bool colourTube = true, const CrtLook& look = {});
-    bool crtShader() const { return crt_ != nullptr; }
+    // or for the green monitor as a GT65 shows it (see Gt65View), drawn by
+    // the graphics card. Where there is none to do it the picture stays as
+    // it was. The monitor as Settings has it: 0 colour (the CTM644, with
+    // its mask), 1 green (the GT65), 2 grey (the CTM644 without its mask).
+    void setCrtShader(bool on, int monitorType = 0, const CrtLook& look = {});
+    bool crtShader() const { return crt_ != nullptr || gt65_ != nullptr; }
     CrtView* crtView() const { return crt_; }
+    Gt65View* gt65View() const { return gt65_; }
     // In step with a 50 Hz screen: where the screen the window is on shows
     // fifty pictures a second (or a hundred), and the graphics card draws
     // the picture, the machine runs one frame to each picture shown, and
@@ -188,6 +194,10 @@ private:
     int beamLine_ = -1;
     int beamColumn_ = -1;
     CrtView* crt_ = nullptr;
+    Gt65View* gt65_ = nullptr;
+    // The shader's widget that is there, the CTM644's or the GT65's.
+    QOpenGLWidget* tubeView() const;
+    bool tubeFailed() const;
     bool syncWanted_ = true;
     int swapsPerFrame_ = 0;
     int swaps_ = 0;

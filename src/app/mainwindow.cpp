@@ -1478,7 +1478,7 @@ void MainWindow::applySettings(const Settings& settings)
     screen_->setDriveLight(settings.driveLed, settings.showDriveCylinders);
     screen_->setKeysShown(settings.keysOnScreen, settings.keysCorner, settings.keysLarge);
     screen_->setPalEmulation(settings.palEmulation);
-    screen_->setCrtShader(settings.crtShader, settings.monitorType == 0, settings.crtLook);
+    screen_->setCrtShader(settings.crtShader, settings.monitorType, settings.crtLook);
     // Without the shader, the whole raster if it is wanted.
     emulator_->setWholeRaster(settings.wholeRaster && !settings.crtShader);
     screen_->setDisplaySync(settings.displaySync);
@@ -1542,7 +1542,7 @@ void MainWindow::showSetup(int page)
     dialog.showPage(static_cast<SetupDialog::Page>(page));
     // The shader's sliders show on the picture as they move.
     connect(&dialog, &SetupDialog::shaderChanged, this, [this, &dialog](bool on, const CrtLook& look) {
-        screen_->setCrtShader(on, settings_.monitorType == 0, look);
+        screen_->setCrtShader(on, settings_.monitorType, look);
         emulator_->setWholeRaster(dialog.settings().wholeRaster && !on);
     });
     // The machine stands still while its settings are open, and goes on
@@ -1556,7 +1556,7 @@ void MainWindow::showSetup(int page)
     if (accepted)
         applySettings(dialog.settings());
     else {
-        screen_->setCrtShader(settings_.crtShader, settings_.monitorType == 0, settings_.crtLook);
+        screen_->setCrtShader(settings_.crtShader, settings_.monitorType, settings_.crtLook);
         emulator_->setWholeRaster(settings_.wholeRaster && !settings_.crtShader);
     }
     if (wasRunning) {

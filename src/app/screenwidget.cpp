@@ -17,6 +17,7 @@
 
 #include "core/keymap.h"
 #include "crtview.h"
+#include "gt65view.h"
 #include "emulator.h"
 #include "hostkeys.h"
 
@@ -102,8 +103,8 @@ QImage ScreenWidget::screenshot() const
 QImage ScreenWidget::shownPicture(int widest) const
 {
     QImage picture;
-    if (crt_ && crt_->isValid() && !crt_->failed())
-        picture = crt_->grabFramebuffer().convertToFormat(QImage::Format_RGB32);
+    if (tubeView() && tubeView()->isValid() && !tubeFailed())
+        picture = tubeView()->grabFramebuffer().convertToFormat(QImage::Format_RGB32);
     if (picture.isNull())
         picture = screenshot();
     if (picture.width() > widest)
@@ -169,8 +170,8 @@ void ScreenWidget::fetchFrame()
     if (image_.size() != before) {
         striped_ = QImage();
         updateGeometry();
-        if (crt_)
-            crt_->setGeometry(pictureRect());
+        if (tubeView())
+            tubeView()->setGeometry(pictureRect());
         emit pictureSizeChanged();
     }
     if (interruptsShown_)
@@ -179,56 +180,93 @@ void ScreenWidget::fetchFrame()
         raised_ = emulator_->raisedMarks();
     if (syncsShown_)
         syncs_ = emulator_->syncMarks();
-    if (crt_)
+    if (tubeView())
         crt_->setFrame(image_);
+    if (gt65_)
+        gt65_->setFrame(image_);
     else
         update();
 }
 
-void ScreenWidget::setCrtShader(bool on, bool colourTube, const CrtLook& look)
+void ScreenWidget::setCrtShader(bool on, int monitorType, const CrtLook& look)
 {
-    if (on && !crt_ && CrtView::supported() && CrtRenderer::available()) {
-        crt_ = new CrtView(this);
-        // The keyboard and the mouse stay this widget's.
-        crt_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        crt_->setFocusPolicy(Qt::NoFocus);
-        crt_->setGeometry(pictureRect());
-        crt_->overlay = [this](QPainter& painter) {
-            paintDriveLight(painter, driveLightRect().translated(-crt_->pos()));
-            paintInterruptMarks(painter, crt_->rect());
-            paintSyncMarks(painter, crt_->rect());
-            paintNote(painter, crt_->rect());
-            paintKeys(painter, crt_->rect());
-            paintBeamMarker(painter, crt_->rect());
-        };
-        // A graphics card that will not have the shaders: plain drawing.
-        connect(crt_, &CrtView::unusable, this, [this] { setCrtShader(false); }, Qt::QueuedConnection);
-        // Each picture the screen has shown: the machine's cue for its
-        // next frame, when in step with the screen.
-        connect(crt_, &QOpenGLWidget::frameSwapped, this, [this] {
-            if (swapsPerFrame_ <= 0 || !crt_)
-                return;
-            // Every picture the screen shows counts, whether the machine's
-            // has changed or not: the view is drawn again each time, and
-            // the machine told once in so many.
-            if (++swaps_ >= swapsPerFrame_) {
-                swaps_ = 0;
-                emulator_->displayTick();
-            }
-            crt_->update();
-        });
-        crt_->setFrame(image_);
-        crt_->show();
-    } else if (!on && crt_) {
+    // The green monitor is the GT65's shader, the others the CTM644's: the
+    // one not wanted goes.
+    const bool green = monitorType == 1;
+    if (crt_ && (!on || green)) {
         crt_->deleteLater();
         crt_ = nullptr;
     }
+    if (gt65_ && (!on || !green)) {
+        gt65_->deleteLater();
+        gt65_ = nullptr;
+    }
+    const auto counted = [this] {
+        // Each picture the screen has shown: the machine's cue for its
+        // next frame, when in step with the screen.
+        if (swapsPerFrame_ <= 0 || !tubeView())
+            return;
+        // Every picture the screen shows counts, whether the machine's
+        // has changed or not: the view is drawn again each time, and the
+        // machine told once in so many.
+        if (++swaps_ >= swapsPerFrame_) {
+            swaps_ = 0;
+            emulator_->displayTick();
+        }
+        tubeView()->update();
+    };
+    const auto overlay = [this](QPainter& painter) {
+        QWidget* view = tubeView();
+        paintDriveLight(painter, driveLightRect().translated(-view->pos()));
+        paintInterruptMarks(painter, view->rect());
+        paintSyncMarks(painter, view->rect());
+        paintNote(painter, view->rect());
+        paintKeys(painter, view->rect());
+        paintBeamMarker(painter, view->rect());
+    };
+    QOpenGLWidget* made = nullptr;
+    if (on && !green && !crt_ && CrtView::supported() && CrtRenderer::available()) {
+        crt_ = new CrtView(this);
+        crt_->overlay = overlay;
+        // A graphics card that will not have the shaders: plain drawing.
+        connect(crt_, &CrtView::unusable, this, [this] { setCrtShader(false); }, Qt::QueuedConnection);
+        crt_->setFrame(image_);
+        made = crt_;
+    } else if (on && green && !gt65_ && Gt65View::supported() && CrtRenderer::available()) {
+        gt65_ = new Gt65View(this);
+        gt65_->overlay = overlay;
+        connect(gt65_, &Gt65View::unusable, this, [this] { setCrtShader(false); }, Qt::QueuedConnection);
+        gt65_->setFrame(image_);
+        made = gt65_;
+    }
+    if (made) {
+        // The keyboard and the mouse stay this widget's.
+        made->setAttribute(Qt::WA_TransparentForMouseEvents);
+        made->setFocusPolicy(Qt::NoFocus);
+        made->setGeometry(pictureRect());
+        connect(made, &QOpenGLWidget::frameSwapped, this, counted);
+        made->show();
+    }
     updateDisplayClock();
     if (crt_) {
-        crt_->setMask(colourTube);
+        crt_->setMask(monitorType == 0);
         crt_->setLook(look);
     }
+    if (gt65_)
+        gt65_->setLook(look);
     update();
+}
+
+QOpenGLWidget* ScreenWidget::tubeView() const
+{
+    if (crt_)
+        return crt_;
+    return gt65_;
+}
+
+bool ScreenWidget::tubeFailed() const
+{
+    return (crt_ && crt_->failed()) || (gt65_ && gt65_->failed());
 }
 
 void ScreenWidget::setDisplaySync(bool wanted)
@@ -249,7 +287,7 @@ void ScreenWidget::updateDisplayClock()
 {
     int every = 0;
     const QWindow* handle = window() ? window()->windowHandle() : nullptr;
-    if (syncWanted_ && crt_ && !crt_->failed() && isVisible() && handle && handle->screen())
+    if (syncWanted_ && tubeView() && !tubeFailed() && isVisible() && handle && handle->screen())
         every = syncEveryFor(handle->screen()->refreshRate());
     if (every == swapsPerFrame_ && emulator_->displayClock() == (every > 0))
         return;
@@ -257,7 +295,7 @@ void ScreenWidget::updateDisplayClock()
     swaps_ = 0;
     emulator_->setDisplayClock(every > 0);
     if (every > 0)
-        crt_->update();  // the first of the pictures that keep one another coming
+        tubeView()->update();  // the first of the pictures that keep one another coming
 }
 
 // "Row Highlight": where the beam is, as a line across the picture and one
@@ -269,8 +307,8 @@ void ScreenWidget::setBeamMarker(int line, int column)
     beamLine_ = line;
     beamColumn_ = column;
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 void ScreenWidget::showNote(const QString& text)
@@ -282,12 +320,12 @@ void ScreenWidget::showNote(const QString& text)
             return;
         note_.clear();
         update();
-        if (crt_)
-            crt_->update();
+        if (tubeView())
+            tubeView()->update();
     });
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 // The note: light text in a dark box at the picture's top left, legible on
@@ -403,8 +441,8 @@ void ScreenWidget::watchKeys()
 void ScreenWidget::repaintOverlay()
 {
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 // The keys as keycaps in a row, from the corner chosen: white on a dark
@@ -448,7 +486,7 @@ void ScreenWidget::paintKeys(QPainter& painter, const QRect& picture) const
     // Clear of the note and of the drive's light, which have the top corners.
     int top = picture.top() + margin;
     const QRect taken = keysCorner_ == 0 ? noteRect(picture)
-                        : keysCorner_ == 1 && crt_ ? driveLightRect().translated(-crt_->pos())
+                        : keysCorner_ == 1 && tubeView() ? driveLightRect().translated(-tubeView()->pos())
                         : keysCorner_ == 1         ? driveLightRect()
                                                    : QRect();
     if (!taken.isEmpty())
@@ -500,8 +538,8 @@ void ScreenWidget::setInterruptMarksShown(bool on)
     emulator_->setRaisedMarksWanted(on);
     raised_.clear();
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 void ScreenWidget::setSyncMarksShown(bool on)
@@ -512,8 +550,8 @@ void ScreenWidget::setSyncMarksShown(bool on)
     emulator_->setSyncMarksWanted(on);
     syncs_ = {};
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 // The numbers of the lines of the interrupts, from the top down: what asked
@@ -704,8 +742,8 @@ void ScreenWidget::paintBeamMarker(QPainter& painter, const QRect& picture) cons
 void ScreenWidget::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
-    if (crt_)
-        crt_->setGeometry(pictureRect());
+    if (tubeView())
+        tubeView()->setGeometry(pictureRect());
 }
 
 // Largest picture of the right proportions that fits, centred. Without
@@ -719,7 +757,7 @@ QRect ScreenWidget::pictureRect() const
     QSize size(displayWidth(), displayHeight());
     const double fit = std::min(static_cast<double>(width()) / size.width(), static_cast<double>(height()) / size.height());
     const double step = std::floor(fit * 2) / 2;
-    if (!crt_ && step >= 0.5)
+    if (!tubeView() && step >= 0.5)
         size = QSize(qRound(size.width() * step), qRound(size.height() * step));
     else
         size.scale(this->size(), Qt::KeepAspectRatio);
@@ -731,8 +769,8 @@ void ScreenWidget::setDriveLight(bool shown, bool withCylinder)
     driveLightShown_ = shown;
     driveCylinderShown_ = withCylinder;
     update();
-    if (crt_)
-        crt_->update();
+    if (tubeView())
+        tubeView()->update();
 }
 
 void ScreenWidget::showDriveLight(int light)
@@ -742,8 +780,8 @@ void ScreenWidget::showDriveLight(int light)
     driveLight_ = light;
     if (driveLightShown_)
         update();
-    if (driveLightShown_ && crt_)
-        crt_->update();
+    if (driveLightShown_ && tubeView())
+        tubeView()->update();
 }
 
 QRect ScreenWidget::driveLightRect() const
@@ -763,7 +801,7 @@ void ScreenWidget::paintEvent(QPaintEvent*)
     if (target != rect())
         painter.fillRect(rect(), Qt::black);
     // The graphics card draws the picture, and the light on it.
-    if (crt_)
+    if (tubeView())
         return;
     // At half size a CPC line is one screen line: there is no second line
     // to leave out.

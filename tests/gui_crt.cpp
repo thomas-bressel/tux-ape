@@ -30,6 +30,7 @@
 #include "check.h"
 #include "core/setup.h"
 #include "crtview.h"
+#include "gt65view.h"
 #include "emulator.h"
 #include "mainwindow.h"
 #include "screenwidget.h"
@@ -88,6 +89,9 @@ int main(int argc, char* argv[])
                 std::printf("%d x %d, %s: %.2f ms a picture, %.1f %% of the 20 ms a CPC frame lasts (%s)\n", size.width(),
                             size.height(), quality == CrtLook::Quality::High ? "high" : "light", each, each * 5.0,
                             qPrintable(card));
+                const double green = Gt65Renderer::measure(size, look, 100);
+                std::printf("%d x %d, %s, GT65: %.2f ms a picture, %.1f %%\n", size.width(), size.height(),
+                            quality == CrtLook::Quality::High ? "high" : "light", green, green * 5.0);
             }
         }
         return 0;
@@ -121,8 +125,21 @@ int main(int argc, char* argv[])
     CHECK(drawn.size() == QSize(wide, wide * 3 / 4));
     if (!prefix.isEmpty())
         drawn.save(prefix + "crt.png");
-    if (argc > 2)
+    if (argc > 2) {
+        // The same picture on the GT65, as the green monitor gives it: its
+        // light in the green.
+        QImage mono = frame.convertToFormat(QImage::Format_RGB32);
+        for (int y = 0; y < mono.height(); ++y)
+            for (int x = 0; x < mono.width(); ++x) {
+                const QRgb c = mono.pixel(x, y);
+                const int level = (qGreen(c) * 9 + qRed(c) * 3 + qBlue(c)) / 13;
+                mono.setPixel(x, y, qRgb(0, level, 0));
+            }
+        const QImage green = Gt65Renderer::render({mono, mono}, QSize(wide, wide * 3 / 4));
+        if (!prefix.isEmpty() && !green.isNull())
+            green.save(prefix + "gt65.png");
         return checkSummary("gui_crt");
+    }
 
     // A frame's texel is 1.875 pixels wide here, a line 4 pixels high.
     const auto at = [](int texel, int line, int wide, int high) {
@@ -174,6 +191,42 @@ int main(int argc, char* argv[])
             tinted += std::abs(qRed(pixel) - qGreen(pixel)) > 12;
         }
         CHECK_EQ(tinted, 0);
+    }
+
+    // The GT65, a shader of its own. The green monitor's frame, whose green
+    // is the light, comes out in its phosphor's green; a twentieth of what
+    // it showed a picture before is still there; its glass has round
+    // corners.
+    {
+        QImage square(768, 270, QImage::Format_RGB32);
+        square.fill(Qt::black);
+        QPainter(&square).fillRect(288, 87, 192, 96, QColor(0, 255, 0));
+        QImage black(768, 270, QImage::Format_RGB32);
+        black.fill(Qt::black);
+        QImage full(768, 270, QImage::Format_RGB32);
+        full.fill(QColor(0, 255, 0));
+        const QSize size(1440, 1080);
+        const QRect middle(660, 500, 120, 80);
+        const QImage lit = Gt65Renderer::render({square}, size);
+        CHECK(lit.size() == size);
+        double red = 0, green = 0, blue = 0;
+        for (int y = middle.top(); y <= middle.bottom(); ++y)
+            for (int x = middle.left(); x <= middle.right(); ++x) {
+                red += qRed(lit.pixel(x, y));
+                green += qGreen(lit.pixel(x, y));
+                blue += qBlue(lit.pixel(x, y));
+            }
+        CHECK(green > blue && blue > red && red < green * 0.3);
+        const double on = meanLight(lit, middle);
+        const double after = meanLight(Gt65Renderer::render({square, black}, size), middle);
+        const double never = meanLight(Gt65Renderer::render({black, black}, size), middle);
+        CHECK(after > never && after > on * 0.02 && after < on * 0.12);
+        // Two pictures later, a twentieth of a twentieth.
+        CHECK(meanLight(Gt65Renderer::render({square, black, black}, size), middle) < after * 0.3);
+        const QImage whole = Gt65Renderer::render({full}, size);
+        CHECK(light(whole.pixel(60, 45)) < 0.01 && light(whole.pixel(720, 540)) > 0.2);
+        if (!prefix.isEmpty())
+            whole.save(prefix + "gt65.png");
     }
 
     // The settings by hand, each a percentage of TuxAPE's own.
@@ -269,10 +322,23 @@ int main(int argc, char* argv[])
         CHECK(crt->geometry().width() * 540 == crt->geometry().height() * 768);
         // The keyboard and the mouse are still the screen's.
         CHECK(crt->testAttribute(Qt::WA_TransparentForMouseEvents) && crt->focusPolicy() == Qt::NoFocus);
-        settings.monitorType = 1;  // green: no mask
+        settings.monitorType = 2;  // grey: the CTM644 without its mask
         settings.crtLook.glow = 150;
         window.applySettings(settings);
         CHECK(window.screen()->crtView() == crt && !crt->mask() && crt->look().glow == 150);
+        // Green is the GT65's own shader, in the CTM644's place.
+        settings.monitorType = 1;
+        window.applySettings(settings);
+        Gt65View* gt65 = window.screen()->gt65View();
+        CHECK(!window.screen()->crtView() && gt65 && window.screen()->crtShader());
+        CHECK(gt65 && gt65->look().glow == 150 && gt65->quality() != CrtLook::Quality::Automatic);
+        CHECK(gt65 && gt65->testAttribute(Qt::WA_TransparentForMouseEvents) && gt65->focusPolicy() == Qt::NoFocus);
+        settings.monitorType = 2;
+        window.applySettings(settings);
+        crt = window.screen()->crtView();
+        CHECK(crt && !window.screen()->gt65View() && !crt->mask());
+        if (!crt)
+            return checkSummary("gui_crt");
         // Automatic is settled, and what is asked for is what is drawn.
         CHECK(crt->quality() != CrtLook::Quality::Automatic);
         settings.crtLook.quality = CrtLook::Quality::Light;

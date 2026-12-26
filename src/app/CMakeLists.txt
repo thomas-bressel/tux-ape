@@ -72,6 +72,7 @@ add_library(tuxape_app STATIC
     registersdialog.cpp
     registersdialog.h
     crtview.cpp
+    gt65view.cpp
     crtview.h
     screenwidget.cpp
     screenwidget.h

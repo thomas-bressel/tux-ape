@@ -535,6 +535,16 @@ QWidget* SetupDialog::createDisplayPage()
     // a percentage of TuxAPE's own setting ----
     auto* shaderBox = new QGroupBox(tr("CTM644 Monitor Shader"));
     shaderBox->setObjectName("gbCrtShader");
+    // The green monitor has the GT65's shader, with the same settings.
+    connect(monitor_[1], &QRadioButton::toggled, this, [this, shaderBox](bool green) {
+        shaderBox->setTitle(green ? tr("GT65 Monitor Shader") : tr("CTM644 Monitor Shader"));
+        crtShader_->setToolTip(
+            green ? tr("The picture as an Amstrad GT65 green monitor shows it: fine scan lines, the glow of bright areas, "
+                       "the green of its phosphor and the little it keeps of each picture, and the curve of the glass. "
+                       "Needs a graphics card; best in full screen.")
+                  : tr("The picture as an Amstrad CTM644 shows it: scan lines, the tube's mask, the glow of bright "
+                       "areas and the curve of the glass. Needs a graphics card; best in full screen."));
+    });
     auto* shaderGrid = new QGridLayout(shaderBox);
     shaderGrid->setVerticalSpacing(2);
     crtShader_->setText(tr("Enabled"));
