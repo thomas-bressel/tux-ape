@@ -33,6 +33,7 @@ void usage(const char* program)
                  "  --disc FILE            disc image for drive A:\n"
                  "  --new-disc             a blank disc in drive A:, formatted for data\n"
                  "  --save-disc FILE       write drive A:'s disc to this image at the end\n"
+                 "                         (HFE if FILE ends in .hfe, else DSK)\n"
                  "  --fast-disc            no waiting for the disc drive\n"
                  "  --snapshot FILE        load this snapshot once the machine has started\n"
                  "  --save-snapshot FILE   save a snapshot at the end\n"
@@ -257,7 +258,9 @@ int main(int argc, char* argv[])
     }
     if (!saveDiscFile.empty()) {
         const Disc* disc = cpc.fdc().drive(0).disc.get();
-        if (!disc || !writeFile(saveDiscFile, disc->toDsk())) {
+        // An HFE for a Gotek or an HxC when the name says so, else a DSK.
+        const bool hfe = std::filesystem::path(saveDiscFile).extension() == ".hfe";
+        if (!disc || !writeFile(saveDiscFile, hfe ? disc->toHfe() : disc->toDsk())) {
             std::fprintf(stderr, "cannot write %s\n", saveDiscFile.c_str());
             return 1;
         }
