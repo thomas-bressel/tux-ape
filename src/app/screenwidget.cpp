@@ -180,9 +180,9 @@ void ScreenWidget::fetchFrame()
         raised_ = emulator_->raisedMarks();
     if (syncsShown_)
         syncs_ = emulator_->syncMarks();
-    if (tubeView())
+    if (crt_)
         crt_->setFrame(image_);
-    if (gt65_)
+    else if (gt65_)
         gt65_->setFrame(image_);
     else
         update();
