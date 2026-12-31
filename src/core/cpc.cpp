@@ -108,6 +108,7 @@ void Cpc::watchRead(uint16_t addr)
 
 void Cpc::run(uint32_t microseconds)
 {
+    fdc_.noticeDiscs(this->microseconds());
     if (runUntil_ < clk_)
         runUntil_ = clk_;
     runUntil_ += static_cast<uint64_t>(microseconds) * 4;
@@ -141,6 +142,7 @@ void Cpc::run(uint32_t microseconds)
 
 void Cpc::runToVsync(uint32_t longest)
 {
+    fdc_.noticeDiscs(microseconds());
     runUntil_ = clk_ + static_cast<uint64_t>(longest) * 4;
     stopRun_ = false;
     bool before = crtc_.vsync();

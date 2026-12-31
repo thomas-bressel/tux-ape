@@ -37,6 +37,14 @@ public:
 // collect them, and the head takes time to move. Copy protections and
 // loaders that measure these things need it. "Fast" mode removes the waits.
 //
+// The 3" drives are Matsushita EME-150 A, as roudoudou measured them for
+// ACE-DL, his emulator, and gave them to TuxAPE: the disc keeps its angle
+// from one start of the motor to the next; Ready comes once the index hole
+// has passed twice with the motor on and a disc in, 200 to 400 ms after
+// the motor starts, so that a loader which does not wait for the motor
+// gets "not ready"; it stays 85 to 305 ms after the motor stops. A drive
+// with a device in its place (a Gotek) has no motor to wait for.
+//
 // All times are in microseconds of emulated time.
 class Fdc {
 public:
@@ -67,6 +75,11 @@ public:
     uint8_t readStatus(uint64_t now);
     uint8_t readData(uint64_t now);
     void writeData(uint8_t value, uint64_t now);
+
+    // Discs put in or taken out since the last look: a 3" drive is ready
+    // two index holes after a disc goes in. Called by the machine before
+    // each stretch of running, which is when the windows change the discs.
+    void noticeDiscs(uint64_t now);
 
     Drive& drive(int n) { return drives_[n & 3]; }
     const Drive& drive(int n) const { return drives_[n & 3]; }
@@ -216,6 +229,18 @@ private:
     int physicalDrive(int unit) const { return fourDrives_ ? unit : unit & 1; }
     Drive& currentDrive() { return drives_[physicalDrive(unit_)]; }
     bool ready(int unit) const;
+    // The disc's angle (µs into a revolution, 0 the index hole) at `now`.
+    uint64_t angleAt(uint64_t now) const;
+    // When the index hole passes for the second time after `from`.
+    uint64_t secondIndexAfter(uint64_t from) const;
+    uint64_t rotationStart_ = 0;  // since when the disc turns at its speed
+    uint64_t startAngle_ = 0;     // its angle then
+    uint64_t motorOffTime_ = 0;
+    // A 3" drive's Ready: from when it is on with the motor, and until when
+    // it holds after the motor stopped.
+    uint64_t readyFrom_[kDrives] = {};
+    uint64_t readyUntil_[kDrives] = {};
+    const Disc* discSeen_[kDrives] = {};
     bool writeProtected(const Drive& drive) const;
     DiscTrack* currentTrack();
     // The track under the head is the drive's device's own.

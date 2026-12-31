@@ -19,14 +19,25 @@ struct Rig {
     Fdc fdc;
     uint64_t now = 0;
 
-    explicit Rig(bool fast = false)
+    // The motor started, and given the second AMSDOS gives it to come up
+    // to speed and the drive to be ready, unless `waitForMotor` is false.
+    explicit Rig(bool fast = false, bool waitForMotor = true)
     {
         fdc.setFast(fast);
         auto disc = std::make_unique<Disc>();
         disc->format(defaultDiscFormat());
         fdc.drive(0).disc = std::move(disc);
         fdc.writeMotor(1, now);
+        if (waitForMotor)
+            now += 1000 * kMillisecond;
         command({0x03, 0xA1, 0x03});  // specify, with AMSDOS's step rate
+    }
+
+    // ST3 of drive 0, as Sense Drive gives it.
+    uint8_t senseDrive()
+    {
+        command({0x04, 0x00});
+        return result()[0];
     }
 
     Disc& disc() { return *fdc.drive(0).disc; }
@@ -101,9 +112,103 @@ void testNotReady()
 {
     Rig rig;
     rig.fdc.writeMotor(0, rig.now);
+    // An EME-150 A keeps Ready 85 to 305 ms once the motor is off.
+    rig.now += 310 * kMillisecond;
     const auto id = rig.readId();
     CHECK_EQ(id.size(), 7);
     CHECK_EQ(id[0], 0x48);  // abnormal termination, not ready
+}
+
+// The Matsushita drive, as roudoudou measured it for ACE-DL: Ready
+// comes once the index hole has passed twice with the motor on, 200 to
+// 400 ms after it starts; a loader that reads at once gets "not ready".
+void testReadyAfterTwoIndexHoles()
+{
+    for (int stop = 0; stop < 5; ++stop) {
+        Rig rig(false, false);
+        // Each time stopped at another angle of the disc.
+        if (stop > 0) {
+            rig.now += 1000 * kMillisecond;
+            rig.fdc.writeMotor(0, rig.now);
+            rig.now += static_cast<uint64_t>(400 + 37 * stop) * kMillisecond;
+            rig.fdc.writeMotor(1, rig.now);
+        }
+        const uint64_t start = rig.now;
+        rig.now += 20 * kMillisecond;  // one frame: the defective loader's wait
+        CHECK_EQ(rig.senseDrive() & 0x20, 0);
+        const auto id = rig.readId();
+        CHECK_EQ(id[0], 0x48);
+        uint64_t ready = 0;
+        while (rig.now < start + 600 * kMillisecond && !ready) {
+            if (rig.senseDrive() & 0x20)
+                ready = rig.now;
+            rig.now += 1 * kMillisecond;
+        }
+        CHECK(ready > start + 200 * kMillisecond);
+        CHECK(ready < start + 412 * kMillisecond);
+        // Once ready, it reads.
+        CHECK_EQ(rig.readId()[0], 0x00);
+    }
+}
+
+// Off, the motor leaves Ready on for a while: 85 ms, and up to 220 more
+// as far as the disc had turned since the index hole. On again within it,
+// the drive is still ready.
+void testReadyAfterMotorOff()
+{
+    Rig rig;
+    CHECK(rig.senseDrive() & 0x20);
+    rig.fdc.writeMotor(0, rig.now);
+    rig.now += 80 * kMillisecond;
+    CHECK(rig.senseDrive() & 0x20);
+    rig.now += 230 * kMillisecond;
+    CHECK_EQ(rig.senseDrive() & 0x20, 0);
+
+    Rig again;
+    again.fdc.writeMotor(0, again.now);
+    again.now += 50 * kMillisecond;
+    again.fdc.writeMotor(1, again.now);
+    again.now += 1 * kMillisecond;
+    CHECK(again.senseDrive() & 0x20);
+    CHECK_EQ(again.readId()[0], 0x00);
+}
+
+// A Gotek in the drive's place has no motor to wait for: an image in, it
+// reads at once, which is why a loader that does not wait works on it.
+struct NoMotor : DriveDevice {
+    bool ready() const override { return false; }
+    int lastCylinder() const override { return 81; }
+    DiscTrack* ownTrack(int, int) override { return nullptr; }
+    void headMoved(int) override {}
+    void reading(DiscSector&) override {}
+    void written(const DiscSector&) override {}
+};
+
+void testGotekNeedsNoMotor()
+{
+    NoMotor gotek;
+    Rig rig(false, false);
+    rig.fdc.drive(0).device = &gotek;
+    rig.now += 20 * kMillisecond;
+    CHECK(rig.senseDrive() & 0x20);
+    CHECK_EQ(rig.readId()[0], 0x00);
+    CHECK_EQ(rig.read(0, 0xC1, 0xC1).size(), 512);
+}
+
+// A disc put in while the motor turns: two index holes again.
+void testDiscPutIn()
+{
+    Rig rig;
+    auto disc = std::move(rig.fdc.drive(0).disc);
+    rig.now += 1 * kMillisecond;
+    CHECK_EQ(rig.senseDrive() & 0x20, 0);
+    rig.fdc.drive(0).disc = std::move(disc);
+    const uint64_t in = rig.now;
+    rig.now += 1 * kMillisecond;
+    CHECK_EQ(rig.senseDrive() & 0x20, 0);
+    while (!(rig.senseDrive() & 0x20) && rig.now < in + 600 * kMillisecond)
+        rig.now += 1 * kMillisecond;
+    CHECK(rig.now > in + 200 * kMillisecond && rig.now < in + 402 * kMillisecond);
 }
 
 void testSeekAndSenseInterrupt()
@@ -384,6 +489,10 @@ void testFormatTable()
 int main()
 {
     testNotReady();
+    testReadyAfterTwoIndexHoles();
+    testReadyAfterMotorOff();
+    testDiscPutIn();
+    testGotekNeedsNoMotor();
     testSeekAndSenseInterrupt();
     testReadIdFollowsRotation();
     testReadData();

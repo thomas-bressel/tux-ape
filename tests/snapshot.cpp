@@ -334,6 +334,8 @@ void discController()
     cpc.run(5000);
     uint64_t now = cpc.microseconds();
     fdc.writeMotor(1, now);
+    cpc.run(1000000);  // a second for the motor, as AMSDOS gives it: the drive ready
+    now = cpc.microseconds();
     for (uint8_t b : {0x03, 0xD1, 0x03, 0x0F, 0x00, 0x05})  // SPECIFY 6 ms steps, SEEK 5
         fdc.writeData(b, now += 20);
     cpc.run(40000);  // 30 ms: done

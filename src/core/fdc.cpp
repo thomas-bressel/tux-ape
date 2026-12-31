@@ -12,6 +12,24 @@ constexpr uint64_t kByteTime = 32;
 constexpr uint64_t kRevolution = DiscTrack::kLength * kByteTime;
 constexpr int kLastCylinder = Disc::kMaxCylinders - 1;
 constexpr int kRecalibrateSteps = 77;
+// The Matsushita EME-150 A, as roudoudou's ACE-DL has it: the
+// motor takes 0.03 rpm a microsecond up to its speed, some 10 ms, in which
+// the disc turns as much as in 5 ms at speed; stopped, it slows down to
+// nothing in 65 ms, turning as much as in 33. Once the motor is off, Ready
+// holds 85 ms and up to 220 ms more, as far as the disc has turned since
+// the index hole.
+constexpr uint64_t kSpinUp = 4950;
+constexpr uint64_t kSlowDown = 32768;
+constexpr uint64_t kReadyHold = 85000;
+constexpr uint64_t kReadyHoldPerTurn = 220000;
+constexpr uint64_t kNever = ~0ULL;
+
+// Times are kept modulo 2^64: one restored from a snapshot may lie before
+// the machine's 0. Compared by their difference, kNever never comes.
+bool reached(uint64_t now, uint64_t time)
+{
+    return time != kNever && static_cast<int64_t>(now - time) >= 0;
+}
 
 enum : uint8_t {
     St0Abnormal = 0x40,
@@ -87,13 +105,55 @@ void Fdc::reset()
         seeking_[u] = false;
         interruptPending_[u] = false;
         presentCylinder_[u] = 0;
+        readyFrom_[u] = kNever;
+        readyUntil_[u] = 0;
+        discSeen_[u] = nullptr;
     }
 }
 
 bool Fdc::ready(int unit) const
 {
-    const Drive& drive = drives_[physicalDrive(unit)];
-    return motor_ && (drive.disc != nullptr || (drive.device && drive.device->ready()));
+    const int d = physicalDrive(unit);
+    const Drive& drive = drives_[d];
+    // A Gotek has no motor: an image in, it is ready.
+    if (drive.device)
+        return drive.disc != nullptr || drive.device->ready();
+    if (!drive.disc)
+        return false;
+    if (fast_)
+        return motor_;
+    if (motor_)
+        return reached(now_, readyFrom_[d]);
+    return !reached(now_, readyUntil_[d]);
+}
+
+uint64_t Fdc::angleAt(uint64_t now) const
+{
+    // Off, the disc turns on a little, then stands.
+    const uint64_t stop = motorOffTime_ + (fast_ ? 0 : kSlowDown);
+    const uint64_t at = motor_ || !reached(now, stop) ? now : stop;
+    const int64_t turned = static_cast<int64_t>(at - rotationStart_);
+    return (startAngle_ + (turned > 0 ? static_cast<uint64_t>(turned) : 0)) % kRevolution;
+}
+
+uint64_t Fdc::secondIndexAfter(uint64_t from) const
+{
+    const uint64_t base = reached(from, rotationStart_) ? from : rotationStart_;
+    const uint64_t angle = angleAt(base);
+    return base + (angle == 0 ? 0 : kRevolution - angle) + kRevolution;
+}
+
+void Fdc::noticeDiscs(uint64_t now)
+{
+    for (int d = 0; d < kDrives; ++d) {
+        const Disc* disc = drives_[d].disc.get();
+        if (disc == discSeen_[d])
+            continue;
+        discSeen_[d] = disc;
+        // Taken out: Ready goes. Put in: it comes after two index holes.
+        readyFrom_[d] = disc && motor_ ? secondIndexAfter(now) : kNever;
+        readyUntil_[d] = now;
+    }
 }
 
 bool Fdc::writeProtected(const Drive& drive) const
@@ -140,7 +200,7 @@ void Fdc::notReady(uint64_t now)
 // Time until a position on the track next passes under the head.
 uint64_t Fdc::delayTo(int position, uint64_t now) const
 {
-    const uint64_t angle = (now - motorOnTime_) % kRevolution;
+    const uint64_t angle = angleAt(now);
     const uint64_t target = static_cast<uint64_t>(position) * kByteTime;
     return target > angle ? target - angle : target + kRevolution - angle;
 }
@@ -155,9 +215,35 @@ uint64_t Fdc::stepTime() const
 void Fdc::writeMotor(uint8_t value, uint64_t now)
 {
     const bool on = value & 1;
-    if (on && !motor_)
+    now_ = now;
+    noticeDiscs(now);
+    if (on && !motor_) {
+        // The disc starts from where it stopped, slowly at first.
+        startAngle_ = angleAt(now);
+        rotationStart_ = now + (fast_ ? 0 : kSpinUp);
         motorOnTime_ = now;
-    motor_ = on;
+        for (int d = 0; d < kDrives; ++d) {
+            // Still ready from before it stopped, it stays so.
+            if (readyFrom_[d] != kNever && !reached(now, readyUntil_[d]))
+                readyFrom_[d] = now;
+            else
+                readyFrom_[d] = kNever;
+        }
+        motor_ = true;
+        for (int d = 0; d < kDrives; ++d)
+            if (readyFrom_[d] == kNever && drives_[d].disc)
+                readyFrom_[d] = secondIndexAfter(now);
+    } else if (!on && motor_) {
+        const uint64_t angle = angleAt(now);
+        for (int d = 0; d < kDrives; ++d) {
+            const bool wasReady = drives_[d].disc && reached(now, readyFrom_[d]);
+            readyUntil_[d] = wasReady ? now + kReadyHold + kReadyHoldPerTurn * angle / kRevolution : now;
+            if (!wasReady)
+                readyFrom_[d] = kNever;
+        }
+        motorOffTime_ = now;
+        motor_ = false;
+    }
 }
 
 uint8_t Fdc::readStatus(uint64_t now)
@@ -236,6 +322,7 @@ void Fdc::writeData(uint8_t value, uint64_t now)
 void Fdc::update(uint64_t now)
 {
     now_ = now;
+    noticeDiscs(now);
     for (int u = 0; u < kDrives; ++u) {
         if (seeking_[u] && now >= seekDone_[u]) {
             seeking_[u] = false;
@@ -329,8 +416,10 @@ void Fdc::startCommand(uint64_t now)
             st3 |= 0x10;
         if (ready(unit_))
             st3 |= 0x20;
+        // A Matsushita drive's two-sided line copies the write protect:
+        // #48 without a disc, as roudoudou measured it.
         if (writeProtected(drive))
-            st3 |= 0x40;
+            st3 |= drive.device ? 0x40 : 0x48;
         result_[0] = st3;
         lastSt3_ = st3;
         haveSt3_ = true;
@@ -914,6 +1003,14 @@ std::vector<uint8_t> Fdc::saveState(uint64_t now) const
     put(bufferPos_, 4);
     put(buffer_.size(), 4);
     out.insert(out.end(), buffer_.begin(), buffer_.end());
+    // Since 1.2.1: the disc's angle and the drives' Ready.
+    putTime(rotationStart_);
+    put(startAngle_, 4);
+    putTime(motorOffTime_);
+    for (int d = 0; d < kDrives; ++d) {
+        putTime(readyFrom_[d]);
+        putTime(readyUntil_[d]);
+    }
     return out;
 }
 
@@ -995,6 +1092,26 @@ bool Fdc::restoreState(const uint8_t* data, size_t size, uint64_t now)
     if (short_ || length > kMaxBuffer || at + length > size || s.bufferPos_ > length)
         return false;
     s.buffer_.assign(data + at, data + at + length);
+    at += length;
+    if (at + 8 + 4 + 8 + kDrives * 16 <= size) {
+        s.rotationStart_ = getTime();
+        s.startAngle_ = get(4) % kRevolution;
+        s.motorOffTime_ = getTime();
+        for (int d = 0; d < kDrives; ++d) {
+            s.readyFrom_[d] = getTime();
+            s.readyUntil_[d] = getTime();
+        }
+    } else {
+        // A state of before: the disc's angle counted from the motor's
+        // start, the drives ready as they then were.
+        s.rotationStart_ = s.motorOnTime_;
+        s.startAngle_ = 0;
+        s.motorOffTime_ = now;
+        for (int d = 0; d < kDrives; ++d) {
+            s.readyFrom_[d] = s.motor_ ? now : kNever;
+            s.readyUntil_[d] = 0;
+        }
+    }
 
     // The discs stay; the rest is the snapshot's.
     std::unique_ptr<Disc> discs[kDrives];
@@ -1009,6 +1126,7 @@ bool Fdc::restoreState(const uint8_t* data, size_t size, uint64_t now)
         drives_[d].singleSidedRead = singleSided[d];
         drives_[d].cylinder = cylinders[d];
         drives_[d].nextSector = nextSectors[d];
+        discSeen_[d] = drives_[d].disc.get();
     }
     now_ = now;
     return true;
@@ -1107,7 +1225,7 @@ Fdc::View Fdc::view(uint64_t now) const
     v.motor = motor_;
     v.motorOnFor = motor_ ? now - motorOnTime_ : 0;
     if (motor_)
-        v.position = static_cast<int>((now - motorOnTime_) % kRevolution / kByteTime);
+        v.position = static_cast<int>(angleAt(now) / kByteTime);
     v.fast = fast_;
     v.fourDrives = fourDrives_;
     for (int d = 0; d < kDrives; ++d) {
